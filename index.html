@@ -218,6 +218,10 @@ footer{padding-top:18px}
 .ovpages{display:flex;gap:16px;overflow-x:auto;padding:6px 2px 12px;scroll-snap-type:x proximity}
 .ovpage{position:relative;flex:0 0 min(440px,86vw);margin:0;scroll-snap-align:start;background:#fff;border:1px solid #d8d2c8;box-shadow:0 8px 22px #2B2D4222;border-radius:6px;overflow:hidden}
 .ovpage img{display:block;width:100%}
+.ovdoc{transform-origin:top left;direction:rtl;position:absolute;top:0;left:0;pointer-events:none;overflow:hidden;background:#fff}
+.ovdoc section.docx{margin:0!important;box-shadow:none!important}
+.ovpage:has(.ovdoc){flex-basis:440px}
+#docxHost{position:absolute;left:-99999px;top:0;width:1000px;visibility:hidden}
 .ovpage figcaption{position:absolute;bottom:4px;inset-inline-start:8px;font-size:12px;color:#777;background:#fffd;padding:0 6px;border-radius:8px}
 .ovbox{position:absolute;inset-inline:1.5%;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 9%,transparent);border-radius:8px;cursor:pointer;padding:0;font:inherit;transition:background .15s}
 .ovbox:hover{background:color-mix(in srgb,var(--c) 22%,transparent)}
@@ -442,7 +446,7 @@ footer{padding-top:18px}
   <div class="msg" id="expMsg"></div>
 </section>
 </main>
-<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ס</span></footer>
+<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ע</span></footer>
 
 <script>
 "use strict";
@@ -462,7 +466,8 @@ const LIBS = {
   xlsx:    "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",
   exceljs: "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js",
   jszip:   "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
-  tesseract: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"
+  tesseract: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
+  docxview: "https://cdn.jsdelivr.net/npm/docx-preview@0.3.5/dist/docx-preview.min.js"
 };
 const loaded = {};
 function loadLib(key){
@@ -1014,6 +1019,43 @@ async function pageOf(p){
     return { c, vp };
   })();
 }
+/* a Word test: draw its pages in the browser, and find where every question starts on them */
+async function buildDocxPages(buf){
+  pageViews = [];
+  await loadLib("jszip"); await loadLib("docxview");
+  let host = $("#docxHost"); if (!host){ host = document.createElement("div"); host.id = "docxHost"; document.body.appendChild(host); }
+  host.innerHTML = '<div id="docxStyles"></div><div id="docxBody"></div>';
+  await docx.renderAsync(buf.slice(0), host.querySelector("#docxBody"), host.querySelector("#docxStyles"), { inWrapper:false, breakPages:true, ignoreLastRenderedPageBreak:false, useBase64URL:true, renderHeaders:true, renderFooters:false, experimental:true });
+  const secs = [...host.querySelectorAll("#docxBody section.docx")]; if (!secs.length) return;
+  await new Promise(r => setTimeout(r, 60));
+  const groups = questionGroups().filter(g => /^\d+$/.test(g.q));
+  const norm = t => unreverse(normalize(String(t || "")).replace(/\s+/g, " ").trim());
+  const paras = [];
+  secs.forEach((sec, si) => sec.querySelectorAll("p").forEach(el => { const t = norm(el.textContent); if (t) paras.push({ el, si, t }); }));
+  // where each question starts: "שאלה N" in the text, or (Word auto-numbering isn't in the text) the first words of the question
+  const starts = []; let from = 0;
+  for (const g of groups){
+    const first = norm(g.its[0].stem || g.its[0].full || g.its[0].desc).replace(/^\d+\)\s*/, "").slice(0, 22);
+    let k = -1;
+    for (let i = from; i < paras.length && k < 0; i++){ const m = paras[i].t.match(Q_RE); if (m && String(+m[1]) === g.q) k = i; }
+    if (k < 0 && first.length >= 6) for (let i = from; i < paras.length && k < 0; i++) if (paras[i].t.includes(first)) k = i;
+    if (k < 0) for (let i = from; i < paras.length && k < 0; i++){ const m = paras[i].t.match(NUM_Q_RE) || paras[i].t.match(NUM_SP_RE); if (m && String(+m[1]) === g.q) k = i; }
+    if (k >= 0){ starts.push({ q:g.q, p:paras[k] }); from = k + 1; }
+  }
+  const yIn = p => { const a = p.el.getBoundingClientRect(), b = secs[p.si].getBoundingClientRect(); return (a.top - b.top) / b.height; };
+  const boxes = secs.map(() => []);
+  starts.forEach((a, i) => {
+    const b = starts[i + 1], top = Math.max(0, yIn(a.p) - 0.006);
+    const endS = b ? b.p.si : secs.length - 1;
+    boxes[a.p.si].push({ q:a.q, top, h: (b && b.p.si === a.p.si ? yIn(b.p) - 0.004 : 0.975) - top });
+    for (let s2 = a.p.si + 1; s2 <= endS; s2++){ const bot = b && b.p.si === s2 ? yIn(b.p) - 0.004 : 0.975; if (bot > 0.07) boxes[s2].push({ q:a.q, top:0.02, h:bot - 0.02, cont:true }); }
+  });
+  const css = host.querySelector("#docxStyles").innerHTML;
+  let keep = $("#docxKeep"); if (!keep){ keep = document.createElement("div"); keep.id = "docxKeep"; document.head.appendChild(keep); }
+  keep.innerHTML = css;                                   // the document's own styles stay for the pages shown in the overview
+  secs.forEach((sec, i) => { const r = sec.getBoundingClientRect(); pageViews.push({ page:i + 1, html:sec.outerHTML, w:Math.round(r.width), h:Math.round(r.height), boxes:boxes[i].filter(x => x.h > 0.01) }); });
+  host.innerHTML = "";
+}
 /* a picture of every question, and the map of where each one sits on its page */
 async function buildShots(){
   qShots = {}; pageViews = []; qCrops = {};
@@ -1101,7 +1143,9 @@ function renderOverview(){
   ${insightsHtml()}
   <div class="ovpages">`;
   for (const pv of pageViews){
-    h += `<figure class="ovpage"><img src="${pv.src}" alt="עמוד ${pv.page} של המבחן">`;
+    h += pv.html
+      ? `<figure class="ovpage" style="height:${Math.round(pv.h * 440 / pv.w)}px"><div class="ovdoc" style="width:${pv.w}px;height:${pv.h}px;transform:scale(${(440 / pv.w).toFixed(4)})">${pv.html}</div>`
+      : `<figure class="ovpage"><img src="${pv.src}" alt="עמוד ${pv.page} של המבחן">`;
     for (const b of pv.boxes){
       const e = by[b.q]; if (!e) continue;
       const col = QCOL[e.i % QCOL.length], tp = [...new Set(e.g.its.map(x => x.topic).filter(Boolean))].join(", ");
@@ -1552,6 +1596,7 @@ async function handleTestFile(file, all){
     if (res.items.length) askKeepStudents();
     applyParsed(res, file.name);
     if (docZip && docImgs.length && res.items.length) buildDocxImages().then(() => { if (!$("#builder").classList.contains("hidden")) renderEditor(); }).catch(e => console.warn("docx images", e));
+    if (lastDocx && res.items.length) buildDocxPages(lastDocx.buf).then(() => { renderOverview(); if (pageViews.length) $("#builder").classList.add("hidden"); }).catch(e => console.warn("docx pages", e));
     if (pageMode && res.items.length) buildShots().then(() => { renderOverview(); $("#picWordRow").classList.toggle("hidden", !Object.keys(qCrops).length); if (!$("#builder").classList.contains("hidden")) renderEditor(); }).catch(e => console.warn("shots", e));
     const unsure = Math.abs(sumMax() - 100) > 0.01 || state.items.some(i => i.max == null) || editorFromItems().some(q => q.missing);
     if ((unsure || res.noPoints) && res.items.length && !pageMode) openEditor("fix"); else $("#builder").classList.add("hidden");
