@@ -121,6 +121,8 @@ footer{color:var(--muted);text-align:center;font-size:13px;padding:10px 16px 30p
 .bshot{margin:4px 0 8px}
 .bshot summary{cursor:pointer;color:var(--muted);font-size:14px}
 .bshot img{display:block;max-width:100%;margin-top:6px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.bimgs{display:flex;flex-wrap:wrap;gap:8px}
+.bimgs img{max-width:min(100%,420px);max-height:320px;object-fit:contain}
 .brow.missing{background:var(--bad-soft);border-radius:8px;padding:8px}
 .brow .tag{color:var(--bad);font-weight:700;font-size:14px}
 .brow .subs{display:flex;flex-wrap:wrap;gap:6px}
@@ -254,7 +256,7 @@ footer{color:var(--muted);text-align:center;font-size:13px;padding:10px 16px 30p
   <div class="msg" id="expMsg"></div>
 </section>
 </main>
-<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ח</span></footer>
+<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ט</span></footer>
 
 <script>
 "use strict";
@@ -833,6 +835,39 @@ function pdfRowSegments(items){
 /* Reads a .docx directly, so Word's automatic numbering (א. ב. ג. / 1. 2. 3.) is kept as text,
    and text boxes (e.g. a question number inside a circle) come out in reading order. */
 const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+let docZip = null, docImgs = [], docLines = [], qImgs = {};
+/* Word: the pictures inside each question (in the order they appear), shown in the score editor */
+async function buildDocxImages(){
+  qImgs = {};
+  if (!docZip || !docImgs.length) return;
+  const nums = [...new Set(state.items.map(i => String(i.q)).filter(q => /^\d+$/.test(q)))];
+  const starts = []; let k = 0;
+  docLines.forEach((l, i) => {
+    if (k >= nums.length) return;
+    const t = unreverse(normalize(l).trim());
+    const m = t.match(Q_RE) || t.match(NUM_Q_RE) || t.match(NUM_SP_RE) || t.match(BARE_NUM_RE);
+    if (m && String(+m[1]) === nums[k]){ starts.push({ q:nums[k], line:i }); k++; }
+  });
+  if (!starts.length) return;
+  const relsXml = await (docZip.file("word/_rels/document.xml.rels") || { async: async () => "" }).async("string");
+  const rels = {};
+  for (const m of relsXml.matchAll(/<Relationship\b[^>]*>/g)){
+    const id = (m[0].match(/\bId="([^"]+)"/) || [])[1], tg = (m[0].match(/\bTarget="([^"]+)"/) || [])[1];
+    if (id && tg) rels[id] = tg.replace(/^\/?(word\/)?/, "word/");
+  }
+  const TYPES = { png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg", gif:"image/gif", bmp:"image/bmp", svg:"image/svg+xml", webp:"image/webp" };
+  const seen = new Set();
+  for (const im of docImgs){
+    const st = starts.filter(x => x.line <= im.line).pop(); if (!st) continue;     // before question 1 (logos) – skip
+    const path = rels[im.rid], ext = path && (path.split(".").pop() || "").toLowerCase();
+    if (!path || !TYPES[ext] || seen.has(st.q + path)) continue;                    // emf/wmf (old Word drawings) can't be shown in a browser
+    const f = docZip.file(path); if (!f) continue;
+    seen.add(st.q + path);
+    const url = URL.createObjectURL(new Blob([await f.async("uint8array")], { type: TYPES[ext] }));
+    (qImgs[st.q] = qImgs[st.q] || []).push(url);
+  }
+}
 async function docxToText(buf){
   await loadLib("jszip");
   const zip = await JSZip.loadAsync(buf);
@@ -906,6 +941,11 @@ async function docxToText(buf){
         const ln = n.localName;
         if (ln === "Fallback" || ln === "pPr" || ln === "rPr" || ln === "instrText" || ln === "delText") continue;
         if (ln === "txbxContent"){ boxes.push(n); continue; }
+        if (ln === "blip" || ln === "imagedata"){   // a picture: remember where it sits among the lines
+          const rid = n.getAttributeNS(R_NS, ln === "blip" ? "embed" : "id") || n.getAttribute(ln === "blip" ? "r:embed" : "r:id");
+          if (rid) docImgs.push({ rid, line: out.length });
+          continue;
+        }
         if (ln === "t") text += n.textContent;
         else if (ln === "tab") text += " ";
         else if (ln === "br" || ln === "cr") text += "\n";
@@ -920,9 +960,11 @@ async function docxToText(buf){
     if (np) num = { id: val(kid(np, "numId")), ilvl: +(val(kid(np, "ilvl")) || 0) };
     else if (kid(pPr, "pStyle")) num = styleNum(val(kid(pPr, "pStyle")));
     const lab = num && num.id && num.id !== "0" ? label(num.id, num.ilvl) : "";
-    if (text.trim()) out.push((lab ? lab + " " : "") + text);
+    if (text.trim()) out.push(...((lab ? lab + " " : "") + text).split("\n"));
   };
+  docZip = zip; docImgs = [];
   walk(doc.documentElement);
+  docLines = out.slice();
   return out.join("\n");
 }
 function fmtListNum(v, fmt){
@@ -1087,7 +1129,7 @@ async function handleTestFile(file){
   setMsg("#testMsg", "info", '<span class="spinner"></span> קורא את ' + esc(file.name) + "…");
   try {
     lastDocx = /\.docx$/i.test(file.name) ? { buf: await file.arrayBuffer(), name: file.name } : null;
-    pdfDoc = null; qShots = {};
+    pdfDoc = null; qShots = {}; docZip = null; docImgs = []; qImgs = {};
     const text = await fileToText(file);
     $("#testText").value = text.trim();
     const auto = parseTest(text);
@@ -1095,6 +1137,7 @@ async function handleTestFile(file){
     const res = fromTable || auto;
     if (res.items.length) askKeepStudents();
     applyParsed(res, file.name);
+    if (docZip && docImgs.length && res.items.length) buildDocxImages().then(() => { if (!$("#builder").classList.contains("hidden")) renderEditor(); }).catch(e => console.warn("docx images", e));
     if (pdfDoc && res.items.length) buildShots().then(() => { if (!$("#builder").classList.contains("hidden")) renderEditor(); }).catch(e => console.warn("shots", e));
     const unsure = Math.abs(sumMax() - 100) > 0.01 || state.items.some(i => i.max == null) || editorFromItems().some(q => q.missing);
     if ((unsure || res.noPoints) && res.items.length) openEditor("fix"); else $("#builder").classList.add("hidden");
@@ -1853,6 +1896,7 @@ function renderEditor(){
       <button class="mini add" type="button" data-epaste="${i}" title="הדבקת טקסט השאלה">📋</button>
       <button class="mini" type="button" data-edel="${i}" title="מחיקת שאלה">✕</button></div>`;
     if (qShots[q.q]) h += `<details class="bshot" open><summary>השאלה כפי שהיא במבחן</summary><img src="${qShots[q.q]}" alt="צילום שאלה ${esc(q.q)}"></details>`;
+    else if (qImgs[q.q]) h += `<details class="bshot" open><summary>${qImgs[q.q].length > 1 ? "התמונות" : "התמונה"} שבשאלה</summary><div class="bimgs">${qImgs[q.q].map(u => `<img src="${u}" alt="תמונה משאלה ${esc(q.q)}">`).join("")}</div></details>`;
     if (q.subs.length){
       if (q.stem) h += `<div class="bstem">${esc(q.stem)}</div>`;
       q.subs.forEach((sb, k) => h += `<div class="bline"><span class="bl">${esc(sb.letter)}.</span><span class="btxt">${esc(sb.full || sb.desc || "") || '<i class="muted">(בלי טקסט)</i>'}</span>${ptsIn(sb.pts, `data-e="sp" data-i="${i}" data-k="${k}"`)}</div>`);
@@ -2148,7 +2192,7 @@ $("#myWordBtn").onclick = () => {
 };
 $("#resetBtn").onclick = () => {
   if (!confirm("למחוק את כל המיפוי והתלמידים ולהתחיל מחדש?")) return;
-  state = freshState(); qShots = {}; pdfDoc = null; $("#testText").value = ""; $("#stuText").value = "";
+  state = freshState(); qShots = {}; pdfDoc = null; qImgs = {}; docZip = null; $("#testText").value = ""; $("#stuText").value = "";
   ["#testMsg", "#expMsg"].forEach(id => setMsg(id, "", ""));
   setMsg("#stuMsg", "info", DEFAULT_ROWS_NOTE);
   render(); save();
