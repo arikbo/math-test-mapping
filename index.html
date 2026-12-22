@@ -545,7 +545,7 @@ footer{padding-top:18px}
   <div class="msg" id="expMsg"></div>
 </section>
 </main>
-<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ק</span></footer>
+<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ר</span></footer>
 
 <script>
 "use strict";
@@ -649,7 +649,9 @@ const STOP_RE = /(בהצלחה|למילוי על ידי המורה|למילוי 
 
 const BARE_NUM_RE = /^(\d{1,2})\s*[.)]?$/;
 // "1 סמנו את…" – a number and a space, then the Hebrew text of the question
-const NUM_SP_RE = /^(\d{1,2})\s+([א-ת].+)$/;
+// ("4 נק'" is a points box, not question 4)
+const NUM_SP_RE = /^(\d{1,2})\s+(?!(?:נק['.]?|נקודות|נקודה)\s*[)\]]?\s*$)([א-ת].+)$/;
+const DOT_HEAD_RE = /^(\d{1,2})\s*[.)](?:\s+.+)?$/;     // "3." / "3) text": a number with its dot
 const STRONG_SUB_RE = /^\(?([א-ת])\s*[.)]\s*(.*)$/;      // "ב. ..." / "ב) ..." / "(ב) ..."
 const BARE_LETTER_RE = /^([א-ת])\s*['.]?$/;               // a lone "ב" (e.g. a table cell)
 const FINAL_TO_REG = { "ך":"כ", "ם":"מ", "ן":"נ", "ף":"פ", "ץ":"צ" };
@@ -665,15 +667,16 @@ function unreverse(l){
   return l.replace(/\s+/g, " ").trim();
 }
 function parseTest(raw){
-  let lines = normalize(raw).split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  let lines = normalize(raw).split(/\r?\n/).map(l => l.trim());
   // "10" + "נק'" split over two lines/cells → "10 נק'"
-  const merged = [];
-  for (const l of lines){
+  const merged = [], rowOf = [];           // rowOf: the row of the file each line came from (for the pictures of the questions)
+  lines.forEach((l0, i) => { for (const l of (/^[א-ת]\s*:\s*[\d.]+\s*נק'?\s*·/.test(l0) ? l0.split(/\s*·\s*/) : [l0])){
+    if (!l) continue;
     if (/^(נק'?|נקודות|נק\.)$/.test(l) && merged.length && /^\d+(\.\d+)?$/.test(merged[merged.length - 1])) merged[merged.length - 1] += " נק'";
     // "1 סמנו את היחס … 8" with "נק'" alone on the next line: the 8 is the question's points
     else if (/^(נק'?|נקודות|נק\.)$/.test(l) && merged.length && /[א-ת].*\s\d+(\.\d+)?$/.test(merged[merged.length - 1]) && findPoints(merged[merged.length - 1]) == null) merged[merged.length - 1] += " נק'";
-    else merged.push(l);
-  }
+    else { merged.push(l); rowOf.push(i); }
+  } });
   lines = merged.map(unreverse);
   // how are questions numbered in this file?
   const wordMode = lines.some(l => Q_RE.test(l) || Q_RE_HEB.test(l));
@@ -682,6 +685,8 @@ function parseTest(raw){
   const seqLen = test => { let n = 1; for (const l of lines){ const m = test(l); if (m && +m[1] === n) n++; } return n - 1; };
   const bareRun = seqLen(l => l.match(BARE_NUM_RE)), anyRun = seqLen(l => l.match(NUM_Q_RE) || l.match(NUM_SP_RE) || l.match(BARE_NUM_RE));
   const bareMode = !wordMode && bareRun >= 2 && bareRun >= anyRun;
+  // when "1." "2." "3." (with a dot) explain the whole run, a number without a dot is not a question: it is a points box, an answer, a page number
+  const needDot = !wordMode && seqLen(l => l.match(DOT_HEAD_RE)) >= Math.max(2, anyRun);
   const headerOf = (line, expected) => {
     if (wordMode){
       if (/^\**\s*(שאלת|שאלה) בונוס/.test(line)) return { num: "בונוס", rest: line.replace(/^\**\s*(שאלת|שאלה) בונוס\s*:?\s*/, "") };
@@ -691,6 +696,7 @@ function parseTest(raw){
     }
     if (/^\**\s*(שאלת|שאלה) בונוס/.test(line)) return { num: "בונוס", rest: line.replace(/^\**\s*(שאלת|שאלה) בונוס\s*:?\s*/, "") };
     // number-only headers must come in order (1, 2, 3…) so numbers inside exercises are not mistaken for questions
+    if (needDot && !DOT_HEAD_RE.test(line)) return null;
     const m = bareMode ? line.match(BARE_NUM_RE) : (line.match(NUM_Q_RE) || line.match(NUM_SP_RE) || line.match(BARE_NUM_RE));
     if (!m || +m[1] !== expected) return null;
     return { num: +m[1], rest: bareMode ? "" : (m[2] || "") };
@@ -717,19 +723,21 @@ function parseTest(raw){
       newSub(mm[2], mm[3], mm[3]); rest = mm[3];
     }
   };
-  let carryPts = null;
+  let carryPts = null, carryRow = null;
   for (let li = 0; li < lines.length; li++){
     const line = lines[li];
     if (STOP_RE.test(line) && qs.length) break;
     const h = headerOf(line, qs.length ? (+q.num + 1) : 1);
     // a points box printed just above the next question's number ("6 נק'" then "5 מצא את…") belongs to that question
-    if (!h && ONLY_PTS_RE.test(line) && lines[li + 1] && headerOf(lines[li + 1], qs.length ? (+q.num + 1) : 1) && (!q || q.points != null || q.subs.some(x => x.points != null))){ carryPts = findPoints(line); continue; }
+    if (!h && ONLY_PTS_RE.test(line) && lines[li + 1] && headerOf(lines[li + 1], qs.length ? (+q.num + 1) : 1) && findPoints(lines[li + 1]) == null
+      // (only in tests numbered "1", "2"…: under a "שאלה 3" title the points come after it, and a points line above it closes the sub-item before)
+      && !wordMode && (!q || q.points != null || q.subs.some(x => x.points != null))){ carryPts = findPoints(line); carryRow = rowOf[li]; continue; }
     if (h){
-      q = { num: String(h.num), points: findPoints(line) ?? carryPts, text: [stripPoints(h.rest)], subs: [], pending: null, topic: "" };
+      q = { num: String(h.num), points: findPoints(line) ?? carryPts, text: [stripPoints(h.rest)], subs: [], pending: null, topic: "", row: findPoints(line) == null && carryPts != null && carryRow != null ? carryRow : rowOf[li] };
       // "שאלה 1 – פונקציות וגרפים": a short title after a dash is the question's topic
       const tm = /^\S+\s*\S*\s*[–—-]\s*\S/.test(stripPoints(line)) ? stripPoints(h.rest).match(/^\s*[–—-]?\s*([^.?!:]{2,40}?)\s*$/) : null;
       if (tm && !/[\d=]/.test(tm[1]) && !STRONG_SUB_RE.test(tm[1])){ q.topic = tm[1].trim(); q.text = [""]; }
-      qs.push(q); sub = null; carryPts = null;
+      qs.push(q); sub = null; carryPts = null; carryRow = null;
       const hs = h.rest.match(STRONG_SUB_RE);
       if (hs && hs[1] === "א" && hs[2]){ q.text = [""]; q.points = null; newSubs(hs[1], h.rest, hs[2]); }
       continue;
@@ -752,9 +760,13 @@ function parseTest(raw){
     if (ONLY_PTS_RE.test(line)){
       // after several sub-items that have no points of their own, a lone points line is the question's total
       if (q.points == null && q.subs.length > 1 && q.subs.every(s => s.points == null)) q.points = p;
+      // the question's total printed again (in a points box beside the question) is not the points of its last sub-item
+      else if (sub && sub.points == null && q.points != null && Math.abs(p - q.points) < 1e-9) {}
       else if (sub && sub.points == null) sub.points = p;
       else if (!sub && q.points == null) q.points = p;
       else if (!sub && p < q.points) q.pending = p;      // points of an unlabeled first sub-item (e.g. a picture)
+      // a sub-item made of parts, each with its own points ("(1) … 2 נק'", "(2) … 2 נק'"): they add up, as long as the question's total allows
+      else if (sub && sub.points != null && q.points != null && sub === q.subs[q.subs.length - 1] && q.subs.reduce((a, x) => a + (x.points || 0), 0) + p <= q.points + 1e-9) sub.points = Math.round((sub.points + p) * 100) / 100;
       continue;
     }
     if (p != null){
@@ -786,6 +798,7 @@ function parseTest(raw){
   }
   const res = toItems(qs);
   res.choice = detectChoice(lines.join("\n"));
+  res.headRows = Object.fromEntries(qs.map(z => [z.num, z.row]));
   return res;
 }
 /* "יש לענות על 6 שאלות" / "ענו על 5 מתוך 7" + "5 נקודות בונוס" → a choice test */
@@ -1003,6 +1016,7 @@ function guessLevel(text){
 }
 
 /* ---------- file → text ---------- */
+let headRows = {}, rawLines = [];         // question number → the row of the file where the reader found it; the rows themselves
 let docTables = [], docPdfRows = null;   // structure of the last uploaded file, for the score table
 const isImg = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|bmp|gif)$/i.test(f.name);
 const prog = t => setMsg("#testMsg", "info", '<span class="spinner"></span> ' + t);
@@ -1096,6 +1110,11 @@ async function ocrRows(nPages){
   } finally { await worker.terminate(); }
   return out;
 }
+function hasInk(c){
+  const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0;
+  for (let i = 0; i < d.length; i += 16) if (d[i] + d[i + 1] + d[i + 2] < 600 && ++n > 40) return true;
+  return false;
+}
 /* cut the empty paper under (and above) a question's picture */
 function trimCanvas(c){
   const g = c.getContext("2d"), w = c.width, h = c.height, d = g.getImageData(0, 0, w, h).data;
@@ -1118,6 +1137,47 @@ async function pageOf(p){
     return { c, vp };
   })();
 }
+/* the page drawer does not read Word's direction marks: every paragraph and table gets its own direction from the file
+   (a right-to-left Hebrew line, a left-to-right exercise line, a table whose first column is on the right) */
+async function applyDocxDirs(secs){
+  const ps = secs.flatMap(sec => [...sec.querySelectorAll("article p")]), tbs = secs.flatMap(sec => [...sec.querySelectorAll("article table")]);
+  let pDirs = null, tDirs = null;
+  try {
+    if (docZip){
+      const parse = async f => { const z = docZip.file(f); return z ? new DOMParser().parseFromString(await z.async("string"), "application/xml") : null; };
+      const doc = await parse("word/document.xml"), st = await parse("word/styles.xml");
+      const kid = (el, n) => el ? [...el.children].find(c => c.localName === n) || null : null;
+      const on = el => { if (!el) return null; const v = el.getAttributeNS(W_NS, "val") ?? el.getAttribute("w:val"); return !(v === "0" || v === "false" || v === "off"); };
+      const styles = {}; let defStyle = null;
+      if (st) for (const e of st.getElementsByTagNameNS(W_NS, "style")){
+        const id = e.getAttributeNS(W_NS, "styleId") ?? e.getAttribute("w:styleId"), based = kid(e, "basedOn");
+        styles[id] = { bidi: on(kid(kid(e, "pPr"), "bidi")), based: based ? (based.getAttributeNS(W_NS, "val") ?? based.getAttribute("w:val")) : null };
+        if ((e.getAttributeNS(W_NS, "type") ?? e.getAttribute("w:type")) === "paragraph" && (e.getAttributeNS(W_NS, "default") ?? e.getAttribute("w:default")) === "1") defStyle = id;
+      }
+      const dd = st ? on(kid(kid(kid(kid(st.documentElement, "docDefaults"), "pPrDefault"), "pPr"), "bidi")) : null;
+      const styleBidi = id => { for (let n = 0; id && styles[id] && n < 12; n++, id = styles[id].based) if (styles[id].bidi != null) return styles[id].bidi; return null; };
+      const body = doc && doc.getElementsByTagNameNS(W_NS, "body")[0];
+      if (body){
+        const textOf = e => { let t = ""; const w = doc.createTreeWalker(e, NodeFilter.SHOW_ELEMENT); let n; while ((n = w.nextNode())) if (n.localName === "t") t += n.textContent; return t.replace(/\s+/g, ""); };
+        pDirs = [...body.getElementsByTagNameNS(W_NS, "p")].map(e => { const pPr = kid(e, "pPr"), ps2 = kid(pPr, "pStyle"); return { rtl: on(kid(pPr, "bidi")) ?? styleBidi(ps2 ? (ps2.getAttributeNS(W_NS, "val") ?? ps2.getAttribute("w:val")) : defStyle) ?? dd ?? false, t: textOf(e) }; });
+        tDirs = [...body.getElementsByTagNameNS(W_NS, "tbl")].map(e => !!on(kid(kid(e, "tblPr"), "bidiVisual")));
+      }
+    }
+  } catch(e){ console.warn("docx dirs", e); }
+  // the file's paragraphs and the drawn ones are matched in order by their text (text boxes may be drawn twice, or not at all)
+  let j = 0, hit = 0;
+  ps.forEach(el => {
+    const t = el.textContent.replace(/\s+/g, ""); let rtl = null;
+    if (pDirs) for (let k = j; k < Math.min(pDirs.length, j + 14); k++) if (pDirs[k].t === t){ rtl = pDirs[k].rtl; j = k + 1; hit++; break; }
+    const known = rtl != null; if (!known) rtl = /[א-ת]/.test(t);
+    el.setAttribute("dir", rtl ? "rtl" : "ltr");
+    // in a right-to-left paragraph Word's "left" means the side the line starts on (the right), and "right" the far side
+    const al = el.style.textAlign || getComputedStyle(el).textAlign;
+    if (rtl && known && (al === "left" || al === "right")) el.style.textAlign = al === "left" ? "right" : "left";
+  });
+  applyDocxDirs.last = { hit, p:[pDirs && pDirs.length, ps.length], t:[tDirs && tDirs.length, tbs.length] };
+  if (tDirs && tDirs.length === tbs.length) tbs.forEach((el, i) => el.setAttribute("dir", tDirs[i] ? "rtl" : "ltr"));
+}
 /* a Word test: draw its pages in the browser, and find where every question starts on them */
 async function buildDocxPages(buf){
   pageViews = [];
@@ -1127,15 +1187,27 @@ async function buildDocxPages(buf){
   await docx.renderAsync(buf.slice(0), host.querySelector("#docxBody"), host.querySelector("#docxStyles"), { inWrapper:false, breakPages:true, ignoreLastRenderedPageBreak:false, useBase64URL:true, renderHeaders:true, renderFooters:false, experimental:true });
   const secs = [...host.querySelectorAll("#docxBody section.docx")]; if (!secs.length) return;
   await new Promise(r => setTimeout(r, 60));
+  await applyDocxDirs(secs);
   const groups = questionGroups().filter(g => /^\d+$/.test(g.q));
   const norm = t => unreverse(normalize(String(t || "")).replace(/\s+/g, " ").trim());
   const paras = [];
   secs.forEach((sec, si) => sec.querySelectorAll("p").forEach(el => { const t = norm(el.textContent); if (t) paras.push({ el, si, t }); }));
   // where each question starts: "שאלה N" in the text, or (Word auto-numbering isn't in the text) the first words of the question
   const starts = []; let from = 0;
+  const sameStart = (a, b) => a === b || (b.length >= 6 && a.startsWith(b.slice(0, 22))) || (a.length >= 6 && b.startsWith(a));
   for (const g of groups){
     const first = norm(g.its[0].stem || g.its[0].full || g.its[0].desc).replace(/^\d+\)\s*/, "").slice(0, 22);
     let k = -1;
+    // the line the reader took as the start of this question, and the line after it (a lone "3." is told apart by what follows it)
+    const hr = headRows[g.q];
+    if (hr != null && rawLines[hr] != null){
+      const L0 = norm(rawLines[hr]), L0s = L0.replace(Q_RE, "$2").replace(/^\d{1,2}\s*[.)]?\s*/, "").trim();
+      let L1 = ""; for (let j = hr + 1; j < rawLines.length && !L1; j++) L1 = norm(rawLines[j]);
+      for (let i = from; i < paras.length && k < 0; i++){
+        const t = paras[i].t, nx = paras[i + 1] ? paras[i + 1].t : "";
+        if (L0s.length >= 4 ? (sameStart(t, L0) || sameStart(t, L0s)) : ((t === L0 && (!L1 || sameStart(nx, L1))) || (L0s.length < 4 && L1.length >= 4 && sameStart(t, L1) && !/^\d{1,2}\s*[.)]?$/.test(paras[i - 1] ? paras[i - 1].t : "")))) k = i;
+      }
+    }
     for (let i = from; i < paras.length && k < 0; i++){ const m = paras[i].t.match(Q_RE); if (m && String(+m[1]) === g.q) k = i; }
     if (k < 0 && first.length >= 6) for (let i = from; i < paras.length && k < 0; i++) if (paras[i].t.includes(first)) k = i;
     if (k < 0) for (let i = from; i < paras.length && k < 0; i++){ const m = paras[i].t.match(NUM_Q_RE) || paras[i].t.match(NUM_SP_RE); if (m && String(+m[1]) === g.q) k = i; }
@@ -1152,16 +1224,34 @@ async function buildDocxPages(buf){
   // the same test as editable blocks: everything before question 1 is the head, then a block per question
   try {
     const flow = secs.flatMap(sec => { const a = sec.querySelector("article"); return [...(a || sec).children].filter(x => !/^(HEADER|FOOTER)$/.test(x.tagName)); });
-    const topOf = el => { let n = el; while (n && !flow.includes(n)) n = n.parentElement; return flow.indexOf(n); };
-    const idx = starts.map(st => topOf(st.p.el));
+    // the pieces the test is cut into: top-level paragraphs and tables; a table that holds several questions (one per row) is opened into its rows
+    const startEls = starts.map(st => st.p.el), units = [];
+    flow.forEach(el => {
+      if (el.tagName === "TABLE"){
+        const rows = [...el.rows], withStart = rows.filter(r => startEls.some(se => r.contains(se)));
+        if (rows.length > 1 && (withStart.length > 1 || (withStart.length === 1 && withStart[0] !== rows[0]))){ rows.forEach(tr => units.push({ el:tr, table:el })); return; }
+      }
+      units.push({ el });
+    });
+    const idx = starts.map(st => units.findIndex(u => u.el.contains(st.p.el)));
     if (starts.length && idx.every(v => v >= 0)){
-      const ser = arr => arr.map(x => x.outerHTML).join("");
-      docBlocks = { head: ser(flow.slice(0, idx[0])), qs:{} };
+      const ser = arr => {
+        let out = "";
+        for (let i = 0; i < arr.length;){
+          const u = arr[i]; if (!u.table){ out += u.el.outerHTML; i++; continue; }
+          let j = i; while (j < arr.length && arr[j].table === u.table) j++;
+          const sh = u.table.cloneNode(false), cg = [...u.table.children].find(c => c.tagName === "COLGROUP"), tb = document.createElement("tbody");
+          if (cg) sh.appendChild(cg.cloneNode(true));
+          arr.slice(i, j).forEach(x => tb.appendChild(x.el.cloneNode(true))); sh.appendChild(tb); out += sh.outerHTML; i = j;
+        }
+        return out;
+      };
+      docBlocks = { head: ser(units.slice(0, idx[0])), qs:{} };
       starts.forEach((st, i) => {
-        const els = flow.slice(idx[i], i + 1 < idx.length ? Math.max(idx[i + 1], idx[i] + 1) : flow.length);
+        const els = units.slice(idx[i], i + 1 < idx.length ? Math.max(idx[i + 1], idx[i] + 1) : units.length);
         // the "שאלה N (x נקודות)" line is rebuilt by the editor, so it is dropped from the block when it holds nothing else
-        const t0 = els[0] ? norm(els[0].textContent) : "";
-        if (els.length > 1 && els[0].tagName === "P" && Q_RE.test(t0) && t0.replace(Q_RE, "").replace(/[\d().:–\-\s]|נקודות|נק'?/g, "").length < 3) els.shift();
+        const t0 = els[0] ? norm(els[0].el.textContent) : "";
+        if (els.length > 1 && els[0].el.tagName === "P" && Q_RE.test(t0) && t0.replace(Q_RE, "").replace(/[\d().:–\-\s]|נקודות|נק'?/g, "").length < 3) els.shift();
         docBlocks.qs[st.q] = ser(els);
       });
     }
@@ -1178,28 +1268,58 @@ async function buildShots(){
   if (!docPdfRows || !pageMode) return;
   const nums = [...new Set(state.items.map(i => String(i.q)).filter(q => /^\d+$/.test(q)))];
   if (!nums.length) return;
-  // the row where each question starts: by "שאלה N" when the test is written that way, otherwise by a bare number
+  // the row where each question starts: the row the reader itself took as the question's start; if that is not known,
+  // by "שאלה N" when the test is written that way, otherwise by a bare number
   const findStarts = strict => {
     const st = []; let k = 0;
     for (const r of docPdfRows){
       if (k >= nums.length || !r.meta) break;
       const t = unreverse(normalize(r.map(c => c.s).join(" ")).trim()), n = nums[k];
-      const m = t.match(Q_RE) || (!strict && (t.match(NUM_Q_RE) || t.match(NUM_SP_RE) || t.match(BARE_NUM_RE)));
+      const m = t.match(Q_RE) || (!strict && !ONLY_PTS_RE.test(t) && (t.match(NUM_Q_RE) || t.match(NUM_SP_RE) || t.match(BARE_NUM_RE)));
       if (m && String(+m[1]) === n){ st.push({ q:n, meta:r.meta }); k++; }
     }
     return st;
   };
-  let starts = findStarts(true);
-  if (starts.length < Math.max(1, nums.length / 2)) starts = findStarts(false);
+  let starts = nums.map(n => { const r = headRows[n] != null && docPdfRows[headRows[n]]; return r && r.meta ? { q:n, meta:r.meta } : null; }).filter(Boolean);
+  const inOrder = starts.every((a, i) => !i || a.meta.page > starts[i - 1].meta.page || (a.meta.page === starts[i - 1].meta.page && (a.meta.px ? a.meta.top >= starts[i - 1].meta.top : a.meta.top <= starts[i - 1].meta.top)));
+  if (starts.length < nums.length * 0.8 || !inOrder){
+    starts = findStarts(true);
+    if (starts.length < Math.max(1, nums.length / 2)) starts = findStarts(false);
+  }
   if (!starts.length) return;
-  const yOf = (m, pg, lead) => m.px ? m.top - lead * m.h * 0.4 : pg.vp.convertToViewportPoint(0, m.top + lead * m.h)[1];
   const lastPage = Math.max(...docPdfRows.filter(r => r.meta).map(r => r.meta.page));
+  // where to cut above a question: on the table line right above its first row when there is one, otherwise a little above the text
+  const dark = (d, k) => d[k] + d[k + 1] + d[k + 2] < 555;
+  const ruleAbove = (c, yText, up) => {
+    const y0 = Math.max(0, Math.round(yText - up)), hTop = Math.round(yText) - y0, h = Math.min(c.height - y0, hTop + 14); if (hTop < 3) return null;
+    const x0 = Math.round(c.width * 0.03), w = Math.round(c.width * 0.94), d = c.getContext("2d", { willReadFrequently:true }).getImageData(x0, y0, w, h).data;
+    const vert = (xa, ya, yb) => { let best = 0; for (let x = Math.max(0, xa - 2); x <= Math.min(w - 1, xa + 2); x++){ let n = 0; for (let y = Math.max(0, ya); y <= Math.min(h - 1, yb); y++) if (dark(d, (y * w + x) * 4)) n++; best = Math.max(best, n); } return best; };
+    for (let y = hTop - 1; y >= 0; y--){
+      let run = 0, best = 0, end = 0; for (let x = 0; x < w; x++){ if (dark(d, (y * w + x) * 4)){ if (++run > best){ best = run; end = x; } } else run = 0; }
+      if (best <= w * 0.3) continue;
+      const xa = end - best + 1, xb = end;
+      // a border of a box has a side going down from one of its ends; a long answer line ("______") has none
+      if (Math.max(vert(xa, y + 3, y + 11), vert(xb, y + 3, y + 11)) < 7) continue;
+      // a line that the question above shares (its sides reach it from above) stays in that question's picture as well
+      const shared = y >= 9 && Math.max(vert(xa, y - 9, y - 3), vert(xb, y - 9, y - 3)) >= 5;
+      return { y: y0 + y, shared };
+    }
+    return null;
+  };
+  const cuts = [];
+  for (const a of starts){
+    const pg = await pageOf(a.meta.page), m = a.meta, hpx = m.px ? m.h : m.h * (pg.vp ? pg.vp.scale : 1.6);
+    const yText = m.px ? m.top : pg.vp.convertToViewportPoint(0, m.top)[1];
+    const rule = ruleAbove(pg.c, yText + 1, Math.max(14, 1.9 * hpx));
+    const lead = m.px ? 0.52 : 1.3;
+    cuts.push(rule ? { top: Math.max(0, rule.y - 1), end: rule.shared ? rule.y + 3 : rule.y - 3, rule:true } : { top: Math.max(0, yText - lead * hpx), end: Math.max(0, yText - (lead - (m.px ? 0.04 : 0.1)) * hpx) });
+  }
   const boxes = {};
   for (let i = 0; i < starts.length; i++){
     const a = starts[i], b = starts[i + 1];
     const pg = await pageOf(a.meta.page), c = pg.c;
-    const top = Math.max(0, yOf(a.meta, pg, 1.3));
-    let bottom = b && b.meta.page === a.meta.page ? yOf(b.meta, pg, 1.2) : c.height * 0.96;
+    const top = cuts[i].top;
+    let bottom = b && b.meta.page === a.meta.page ? cuts[i + 1].end : c.height * 0.96;
     bottom = Math.min(c.height, Math.max(bottom, top + 40));
     const out = document.createElement("canvas"); out.width = c.width; out.height = Math.round(bottom - top);
     out.getContext("2d").drawImage(c, 0, top, c.width, out.height, 0, 0, c.width, out.height);
@@ -1211,11 +1331,12 @@ async function buildShots(){
     const endPage = b ? b.meta.page : lastPage;
     for (let p2 = a.meta.page + 1; p2 <= endPage; p2++){
       const pg2 = await pageOf(p2);
-      const bot2 = b && b.meta.page === p2 ? yOf(b.meta, pg2, 1.2) : pg2.c.height * 0.96;
+      const bot2 = b && b.meta.page === p2 ? cuts[i + 1].end : pg2.c.height * 0.96;
       if (bot2 > pg2.c.height * 0.08){
-        (boxes[p2] = boxes[p2] || []).push({ q:a.q, top:0.03, h: bot2 / pg2.c.height - 0.03, cont:true });
         const y0 = pg2.c.height * 0.03, o2 = document.createElement("canvas"); o2.width = pg2.c.width; o2.height = Math.round(bot2 - y0);
         o2.getContext("2d").drawImage(pg2.c, 0, y0, o2.width, o2.height, 0, 0, o2.width, o2.height);
+        if (!hasInk(o2)) continue;                       // the next question opens the page: nothing of this one is on it
+        (boxes[p2] = boxes[p2] || []).push({ q:a.q, top:0.03, h: bot2 / pg2.c.height - 0.03, cont:true });
         qCrops[a.q].push(trimCanvas(o2));
       }
     }
@@ -1303,10 +1424,13 @@ async function pdfRows(buf){
     const rows = new Map();
     const items = tc.items.filter(it => it.str && it.str.trim()).map(it => ({ y: it.transform[5], x0: it.transform[4], x1: it.transform[4] + (it.width || 0), h: it.height || 10, s: it.str }));
     // a points box: the number on one line and "נק'" right under it ("8" / "נק'") → one line "8 נק'" in the number's row
-    for (const nq of items.filter(it => /^\s*(נק['׳]?|נקודות)\s*$/.test(it.s))){
+    for (const nq of items.filter(it => /^\s*(נק['׳’‘`´]?\.?|נקודות)\s*$/.test(it.s))){
       // only a box of its own: nothing else on that line next to the "נק'"
-      if (items.some(o => o !== nq && Math.abs(o.y - nq.y) < 2 && Math.min(Math.abs(o.x0 - nq.x1), Math.abs(nq.x0 - o.x1)) < 30)) continue;
-      const num = items.filter(it => !it.used && /^\s*\d{1,3}(\.\d+)?\s*$/.test(it.s) && it.y > nq.y && it.y - nq.y < 3 * Math.max(nq.h, 8) && it.x0 < nq.x1 + 4 && it.x1 > nq.x0 - 4)
+      // (a word of the same sentence is a space away; the next table cell is at least two cell margins away)
+      const near = Math.max(6, 0.6 * nq.h);
+      if (items.some(o => o !== nq && Math.abs(o.y - nq.y) < 2 && Math.min(Math.abs(o.x0 - nq.x1), Math.abs(nq.x0 - o.x1)) < near)) continue;
+      const num = items.filter(it => !it.used && /^\s*\d{1,3}(\.\d+)?\s*$/.test(it.s) && it.y > nq.y && it.y - nq.y < 3 * Math.max(nq.h, 8) && it.x0 < nq.x1 + 4 && it.x1 > nq.x0 - 4
+          && !items.some(o => o !== it && Math.abs(o.y - it.y) < 2 && Math.min(Math.abs(o.x0 - it.x1), Math.abs(it.x0 - o.x1)) < near))
         .sort((a, b) => a.y - b.y)[0];
       if (!num) continue;
       num.used = nq.used = true;
@@ -1407,11 +1531,13 @@ function pdfRowSegments(items){
   // whole row in reading order: right → left, but a run of nearby non-Hebrew words (a formula) stays left → right.
   // Words far apart (e.g. "שתוצאתו 20 …… 8 נק'") are separate runs.
   const r = words.slice().reverse(), res = [];
+  // "שאלה 1 (15 נקודות)": the 15 with its bracket opens the points, it is not one formula with the 1 before it
+  const ptsOpen = k => /^\d+(?:\.\d+)?\($/.test(r[k].s) && r[k + 1] && /^(נקודות|נקודה|נק)/.test(r[k + 1].s);
   for (let i = 0; i < r.length;){
-    if (isHeb(r[i].s)){ res.push(r[i++]); continue; }
+    if (isHeb(r[i].s) || ptsOpen(i)){ res.push(r[i++]); continue; }
     let j = i + 1;
     if (isNeutral(r[i].s) && r.some(w => isHeb(w.s))){ res.push(r[i++]); continue; }
-    while (j < r.length && !isHeb(r[j].s) && !(isNeutral(r[j].s) && r.some(w => isHeb(w.s))) && r[j - 1].x0 - r[j].x1 < 2.5 * Math.max(r[j].h, 6)) j++;
+    while (j < r.length && !isHeb(r[j].s) && !ptsOpen(j) && !(isNeutral(r[j].s) && r.some(w => isHeb(w.s))) && r[j - 1].x0 - r[j].x1 < 2.5 * Math.max(r[j].h, 6)) j++;
     res.push(...r.slice(i, j).reverse()); i = j;
   }
   return res;
@@ -1721,6 +1847,7 @@ async function handleTestFile(file, all){
     prog("מזהה שאלות, סעיפים, ניקוד ונושאים…");
     $("#testText").value = text.trim();
     const auto = parseTest(text);
+    headRows = auto.headRows || {}; rawLines = normalize(text).split(/\r?\n/);
     const fromTable = scoreTableResult(auto);
     const res = fromTable || auto;
     if (res.items.length) askKeepStudents();
@@ -3223,6 +3350,18 @@ function edSync(){
   pageViews = []; qShots = {};            // the page picture no longer matches after a structural edit
   render(); save();
 }
+/* a test laid out as a table carries the question's own number ("3.") and points box ("4 נק'") inside the question: they follow the bar above */
+function edInner(body, n, pts){
+  const tx = el => normalize(el.textContent || "").replace(/\s+/g, " ").trim();
+  const ps = [...body.querySelectorAll("p")].filter(p => tx(p));
+  const setNum = (el, re, val) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) if (re.test(t.nodeValue)){ if (t.nodeValue.match(re)[0] !== val) t.nodeValue = t.nodeValue.replace(re, val); return; } };
+  const head = ps.slice(0, 2).find(p => /^\d{1,2}\s*[.)]$/.test(tx(p)));
+  if (head) setNum(head, /\d{1,2}/, String(n));
+  if (pts == null) return;
+  const one = ps.filter(p => /^\(?\d+(\.\d+)?\s*(נק'?|נקודות)\)?$/.test(tx(p)));
+  const two = ps.filter((p, k) => /^\d+(\.\d+)?$/.test(tx(p)) && ps[k + 1] && /^(נק'?|נקודות)$/.test(tx(ps[k + 1])) && p.parentElement === ps[k + 1].parentElement);
+  if (one.length + two.length === 1) setNum(one[0] || two[0], /\d+(\.\d+)?/, fmt(pts));
+}
 function edPts(b){ return b.items.some(i => i.max == null) ? null : b.items.reduce((a, i) => a + (+i.max || 0), 0); }
 function edRender(){
   const el = $("#edPaper"); if (!ED) return;
@@ -3248,6 +3387,7 @@ function edRender(){
   });
   h += `<button type="button" class="btn" id="edAdd">＋ שאלה חדשה</button>`;
   el.innerHTML = h;
+  el.querySelectorAll(".edq").forEach(q => { const b = ED.qs[+q.dataset.i]; edInner(q.querySelector(".edbody"), +q.dataset.i + 1, edPts(b)); b.html = q.querySelector(".edbody").innerHTML; });
   edTotal();
 }
 function edTotal(){
@@ -3315,7 +3455,7 @@ $("#testEd").addEventListener("change", e => {
     b.items = Array.from({ length:n }, (_, k) => b.items[k] || { id:nid(), topic:base.topic, level:base.level, desc:"" });
     b.items.forEach((it, k) => { it.sub = n > 1 ? HEB_LETTERS[k] : ""; if (tot != null){ const e2 = Math.floor(tot / n * 100) / 100; it.max = k < n - 1 ? e2 : Math.round((tot - e2 * (n - 1)) * 100) / 100; } });
   }
-  edSync(); if (f === "nsubs") edRender(); else { edTotal(); const sm = blk.querySelector(".edsubs b"); if (sm){ const p = edPts(b); sm.textContent = "= " + (p == null ? "___" : fmt(p)); } }
+  edSync(); if (f === "nsubs") edRender(); else { edTotal(); const sm = blk.querySelector(".edsubs b"); if (sm){ const p = edPts(b); sm.textContent = "= " + (p == null ? "___" : fmt(p)); } edInner(blk.querySelector(".edbody"), +blk.dataset.i + 1, edPts(b)); edSave(); }
 });
 $("#edFile").onchange = e => {
   const f = e.target.files[0], i = +e.target.dataset.i; e.target.value = ""; if (!f) return;
@@ -3390,24 +3530,25 @@ async function edToDocx(){
   const bw = $("#edBW").checked, MAXW = 5850000;
   const rPr = st => `<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${st.b ? "<w:b/><w:bCs/>" : ""}${st.i ? "<w:i/><w:iCs/>" : ""}${st.u ? '<w:u w:val="single"/>' : ""}<w:sz w:val="${st.sz}"/><w:szCs w:val="${st.sz}"/>${st.sup ? '<w:vertAlign w:val="superscript"/>' : ""}${st.sub ? '<w:vertAlign w:val="subscript"/>' : ""}${st.rtl ? "<w:rtl/>" : ""}</w:rPr>`;
   const run = (t, st) => t ? `<w:r>${rPr({ ...st, rtl: /[א-ת]/.test(t) })}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>` : "";
-  const para = (inner, o = {}) => `<w:p><w:pPr>${o.keep ? "<w:keepNext/>" : ""}${o.rtl === false ? "" : "<w:bidi/>"}<w:spacing w:before="${o.before || 0}" w:after="${o.after ?? 80}"/><w:jc w:val="${o.jc || "left"}"/></w:pPr>${inner}</w:p>`;
+  const para = (inner, o = {}) => `<w:p><w:pPr>${o.keep ? "<w:keepNext/>" : ""}${o.rtl === false ? '<w:bidi w:val="0"/>' : "<w:bidi/>"}<w:spacing w:before="${o.before || 0}" w:after="${o.after ?? 80}"/><w:jc w:val="${o.jc || "left"}"/></w:pPr>${inner}</w:p>`;
+  let AV = 9000;                              // the width there is to fill, in twips: the page, or the table cell we are in
   async function pic(img, wPx){
     const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; if (!c.width) return "";
     c.getContext("2d").drawImage(img, 0, 0);
     const blob = await cropBlob(c, bw); nImg++;
     zip.file(`word/media/e${nImg}.jpeg`, blob);
     rels = rels.replace("</Relationships>", `<Relationship Id="rIdE${nImg}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/e${nImg}.jpeg"/></Relationships>`);
-    const cx = Math.min(MAXW, Math.round(wPx * 9525 * 0.78)), cy = Math.round(cx * c.height / c.width);
+    const cx = Math.min(MAXW, AV * 635, Math.round(wPx * 9525 * 0.78)), cy = Math.round(cx * c.height / c.width);
     return `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${700 + nImg}" name="pic${nImg}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${700 + nImg}" name="e${nImg}.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rIdE${nImg}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
   }
   const BLOCK = /^(P|DIV|H[1-6]|LI|TABLE|UL|OL|SECTION|ARTICLE|BLOCKQUOTE)$/;
   async function inline(node, st){
-    if (node.nodeType === 3) return run(node.nodeValue.replace(/\s+/g, " "), st);
+    if (node.nodeType === 3) return run(/^pre/.test(st.ws || "") ? node.nodeValue.replace(/[\r\n]+/g, " ") : node.nodeValue.replace(/\s+/g, " "), st);
     if (node.nodeType !== 1) return "";
     if (node.tagName === "IMG") return await pic(node, node.getBoundingClientRect().width || 300);
     if (node.tagName === "BR") return "<w:r><w:br/></w:r>";
     if (node.tagName.toLowerCase() === "math") return run(" " + mathText(node) + " ", { ...st, rtl:false });
-    const cs = getComputedStyle(node), s2 = { ...st, b: +cs.fontWeight >= 600, i: cs.fontStyle === "italic", u: /underline/.test(cs.textDecorationLine) || st.u, sz: Math.max(16, Math.min(56, Math.round(parseFloat(cs.fontSize) * 1.5))), sup: node.tagName === "SUP" || cs.verticalAlign === "super", sub: node.tagName === "SUB" || cs.verticalAlign === "sub" };
+    const cs = getComputedStyle(node), s2 = { ...st, ws: cs.whiteSpace, b: +cs.fontWeight >= 600, i: cs.fontStyle === "italic", u: /underline/.test(cs.textDecorationLine) || st.u, sz: Math.max(16, Math.min(56, Math.round(parseFloat(cs.fontSize) * 1.5))), sup: node.tagName === "SUP" || cs.verticalAlign === "super", sub: node.tagName === "SUB" || cs.verticalAlign === "sub" };
     let o = ""; for (const ch of node.childNodes) o += await inline(ch, s2); return o;
   }
   async function block(node){
@@ -3415,20 +3556,34 @@ async function edToDocx(){
     if (node.nodeType !== 1) return "";
     if (node.tagName === "TABLE"){
       const rows = [...node.rows]; if (!rows.length) return "";
-      const cols = Math.max(...rows.map(r => [...r.cells].reduce((a, c) => a + (c.colSpan || 1), 0))), cw = Math.floor(9000 / cols);
-      const bd = '<w:tcBorders><w:top w:val="single" w:sz="6" w:color="000000"/><w:left w:val="single" w:sz="6" w:color="000000"/><w:bottom w:val="single" w:sz="6" w:color="000000"/><w:right w:val="single" w:sz="6" w:color="000000"/></w:tcBorders>';
+      const cols = Math.max(...rows.map(r => [...r.cells].reduce((a, c) => a + (c.colSpan || 1), 0)));
+      // the columns keep the proportions they have on the screen, inside the width there is
+      const ref = rows.find(r => r.cells.length === cols && [...r.cells].every(c => (c.colSpan || 1) === 1));
+      const px = ref ? [...ref.cells].map(c => c.getBoundingClientRect().width || 1) : Array(cols).fill(1), sum = px.reduce((a, v) => a + v, 0);
+      const tw = Math.min(AV, ref && sum > cols ? Math.round(sum * 15) : AV), cws = px.map(v => Math.max(200, Math.floor(v / sum * tw)));
       const bdOf = c => { const cs = getComputedStyle(c), side = (n, k) => cs[`border${k}Style`] !== "none" && parseFloat(cs[`border${k}Width`]) > 0 && !/255, 255, 255|rgba\(.*, 0\)$/.test(cs[`border${k}Color`]) ? `<w:${n} w:val="single" w:sz="6" w:color="000000"/>` : `<w:${n} w:val="nil"/>`; return `<w:tcBorders>${side("top", "Top")}${side("left", "Left")}${side("bottom", "Bottom")}${side("right", "Right")}</w:tcBorders>`; };
-      let t = `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="${cw * cols}" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${"<w:gridCol w:w=\"" + cw + "\"/>".repeat(cols)}</w:tblGrid>`;
-      for (const r of rows){ t += "<w:tr>"; for (const c of r.cells){ let inner = await blocks(c); t += `<w:tc><w:tcPr><w:tcW w:w="${cw * (c.colSpan || 1)}" w:type="dxa"/>${c.colSpan > 1 ? `<w:gridSpan w:val="${c.colSpan}"/>` : ""}${bdOf(c)}</w:tcPr>${inner || para("")}</w:tc>`; } t += "</w:tr>"; }
-      return t + "</w:tbl>" + para("", { after:0 });
+      let t = `<w:tbl><w:tblPr>${getComputedStyle(node).direction === "ltr" ? '<w:bidiVisual w:val="0"/>' : "<w:bidiVisual/>"}<w:tblW w:w="${cws.reduce((a, v) => a + v, 0)}" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="70" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${cws.map(v => `<w:gridCol w:w="${v}"/>`).join("")}</w:tblGrid>`;
+      const keepAV = AV;
+      for (const r of rows){
+        t += "<w:tr>"; let k = 0;
+        for (const c of r.cells){
+          const sp = c.colSpan || 1, w = cws.slice(k, k + sp).reduce((a, v) => a + v, 0) || cws[cws.length - 1]; k += sp;
+          AV = Math.max(300, w - 160); const inner = await blocks(c); AV = keepAV;
+          // Word needs a cell to end with a paragraph (a cell that ends with a table gets an empty one)
+          t += `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${sp > 1 ? `<w:gridSpan w:val="${sp}"/>` : ""}${bdOf(c)}</w:tcPr>${inner && !/<\/w:tbl>$/.test(inner) ? inner : inner + para("", { after:0 })}</w:tc>`;
+        }
+        t += "</w:tr>";
+      }
+      return t + "</w:tbl>";
+
     }
     if ([...node.children].some(c => BLOCK.test(c.tagName))) return await blocks(node);
     const cs = getComputedStyle(node), txt = node.textContent.trim(), hasImg = node.querySelector("img");
     if (!txt && !hasImg) return para("", { after:40 });
-    const rtl = /[א-ת]/.test(txt) || !txt, al = cs.textAlign;
-    return para(await inline(node, { sz:24 }), { rtl, jc: al === "center" ? "center" : (rtl ? (al === "left" ? "right" : "left") : "left") });
+    const rtl = node.getAttribute("dir") ? node.getAttribute("dir") === "rtl" : (/[א-ת]/.test(txt) || !txt), al = cs.textAlign;
+    return para(await inline(node, { sz:24, ws: cs.whiteSpace }), { rtl, jc: al === "center" ? "center" : (rtl ? (al === "left" ? "right" : "left") : (al === "right" || (al === "start" && cs.direction === "rtl") ? "right" : "left")) });
   }
-  async function blocks(el){ let o = ""; for (const ch of el.childNodes) o += await block(ch); return o; }
+  async function blocks(el){ let o = ""; for (const ch of el.childNodes){ const x = await block(ch); if (/<\/w:tbl>$/.test(o) && /^<w:tbl>/.test(x)) o += para("", { after:0 }); o += x; } return o; }
   let b = "";
   const hd = document.querySelector("#edPaper [data-head]");
   if (hd && hd.textContent.trim()) b += await blocks(hd);
@@ -3437,7 +3592,10 @@ async function edToDocx(){
   for (let i = 0; i < qEls.length; i++){
     const blk = ED.qs[i], p = edPts(blk);
     b += para(run(`שאלה ${i + 1}`, { sz:26, b:true, u:true }) + run(`    (${p == null ? "___" : fmt(p)} נקודות)`, { sz:24, b:true }), { keep:true, before:160, after:60 });
+    // a question that is a picture cannot show its sub-items' points inside it: they are written under the title (and are read back from there)
+    if (blk.items.length > 1 && !/[א-ת]/.test(qEls[i].querySelector(".edbody").textContent)) b += para(run(blk.items.map((it, k) => `${it.sub || HEB_LETTERS[k]}: ${it.max == null ? "___" : fmt(it.max)} נק׳`).join("   ·   "), { sz:20 }), { after:40, keep:true });
     b += await blocks(qEls[i].querySelector(".edbody"));
+    if (/<\/w:tbl>$/.test(b)) b += para("", { after:0 });
   }
   const start = doc.indexOf("<w:body>") + 8, sect = doc.indexOf("<w:sectPr");
   // a test that brings its own logos in its head doesn't get the template's logo header as well
