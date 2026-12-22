@@ -254,7 +254,15 @@ footer{padding-top:18px}
 .edimgbar{position:absolute;z-index:8;background:#2B2D42;padding:5px;border-radius:10px;display:flex;gap:4px}
 .edhead{border-bottom:1px dashed var(--line);margin-bottom:8px;padding-bottom:6px}
 .drawdlg{border:0;border-radius:18px;padding:18px;max-width:min(560px,94vw);box-shadow:0 14px 50px #0007}
-.drawdlg::backdrop{background:#0006}
+.drawdlg::backdrop,.boarddlg::backdrop{background:#0007}
+.boarddlg{border:0;border-radius:18px;padding:14px;width:min(820px,97vw);max-height:96vh;box-shadow:0 14px 50px #0008;font:15px Assistant,sans-serif}
+.bdtop{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-bottom:8px}.bdtop h3{margin:0;font:700 19px Rubik,sans-serif}.bdtop span{color:#555}
+.bdtools,.bdrow{display:flex;flex-wrap:wrap;gap:5px 8px;align-items:center;margin-bottom:7px}
+.bdtools button,.bdrow button,.bdrow select,.bdrow input:not([type=checkbox]){border:1px solid #cfc7ba;background:#fff;border-radius:9px;padding:6px 10px;font:inherit;cursor:pointer}
+.bdtools button.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+.bdpanel{min-height:36px;background:#F3EDE4;border-radius:10px;padding:5px 9px}.bdpanel:empty{display:none}
+.bdwrap{border:1.5px solid #2B2D42;border-radius:8px;overflow:auto;max-height:62vh;background:#fff}
+#bdSvg{direction:ltr;display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none}
 .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.dgrid .wide{grid-column:1/-1}
 .dgrid input[type=number],.dgrid input:not([type]),.drawdlg select{border:1px solid #cfc7ba;border-radius:8px;padding:4px 8px;font:inherit;width:90px}
 .dprev{border:1px dashed #cfc7ba;border-radius:10px;padding:10px;text-align:center;margin:8px 0;max-height:300px;overflow:auto}.dprev svg{max-width:100%;height:auto}
@@ -422,7 +430,7 @@ footer{padding-top:18px}
   <div class="wiz-head"><h2 style="margin:0">✏️ עורך המבחן</h2><button class="btn" id="edClose" type="button">סגירה</button></div>
   <p class="sub">כל שאלה היא בלוק. כותבים ומתקנים ישר בתוך השאלה, מזיזים, מפצלים ומאחדים, מוסיפים תמונה או שרטוט. הניקוד והנושאים כאן הם אלה שייכנסו למיפוי.</p>
   <div id="edTotal" class="btotal" style="position:sticky;top:6px;bottom:auto;z-index:7"></div>
-  <div id="edImgBar" class="edimgbar hidden"><button type="button" data-ia="minus">− הקטנה</button><button type="button" data-ia="plus">＋ הגדלה</button><button type="button" data-ia="del">🗑 מחיקה</button></div>
+  <div id="edImgBar" class="edimgbar hidden"><button type="button" data-ia="minus">− הקטנה</button><button type="button" data-ia="plus">＋ הגדלה</button><button type="button" data-ia="edit">✏️ עריכה בלוח</button><button type="button" data-ia="del">🗑 מחיקה</button></div>
   <div id="edPaper" class="edpaper"></div>
   <input type="file" id="edFile" accept="image/*" hidden>
   <div class="row" style="margin-top:14px;align-items:center">
@@ -432,9 +440,25 @@ footer{padding-top:18px}
     <label class="inline"><input type="checkbox" id="edBW" checked> שחור-לבן</label>
   </div>
   <div class="msg" id="edMsg"></div>
+  <dialog id="boardDlg" class="boarddlg">
+    <div class="bdtop"><h3>📐 לוח שרטוט</h3><span id="bdHint"></span></div>
+    <div class="bdtools" id="bdTools">
+      <button type="button" data-bt="sel">☝ בחירה והזזה</button><button type="button" data-bt="point">• נקודה</button><button type="button" data-bt="seg">╱ קטע</button><button type="button" data-bt="line">⟷ ישר</button><button type="button" data-bt="ray">⟶ קרן</button><button type="button" data-bt="poly">△ מצולע</button><button type="button" data-bt="circle">◯ מעגל</button><button type="button" data-bt="angle">∢ זווית</button><button type="button" data-bt="tick1">׀ צלע שווה</button><button type="button" data-bt="tick2">׀׀ צלע שווה</button><button type="button" data-bt="text">T טקסט</button><button type="button" data-bt="patch">▭ טלאי לבן</button><button type="button" data-bt="crop">✂ חיתוך</button><button type="button" data-bt="del">🗑 מחיקה</button>
+    </div>
+    <div class="bdrow">
+      <select id="bdPreset"><option value="">＋ צורה מוכנה…</option><option value="axes">מערכת צירים</option><option value="q1">מערכת צירים, רביע ראשון</option><option value="tri">משולש</option><option value="right">משולש ישר-זווית</option><option value="iso">משולש שווה-שוקיים</option><option value="equi">משולש שווה-צלעות</option><option value="rect">מלבן</option><option value="square">ריבוע</option></select>
+      <button type="button" id="bdUndo">↶ ביטול פעולה</button>
+      <label><input type="checkbox" id="bdSnapOn" checked> הצמדה לנקודות</label>
+      <label id="bdGhostL"><input type="checkbox" id="bdGhost"> מקור שקוף (שבלונה)</label>
+      <button type="button" id="bdBgDel">מחיקת המקור</button>
+    </div>
+    <div class="bdrow bdpanel" id="bdPanel"></div>
+    <div class="bdwrap"><svg id="bdSvg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <div class="row" style="margin-top:10px"><button class="btn primary" id="bdOk" type="button">הכנסה למבחן</button><button class="btn" id="bdCancel" type="button">ביטול</button></div>
+  </dialog>
   <dialog id="drawDlg" class="drawdlg">
-    <h3 style="margin:0 0 8px">שרטוט חדש</h3>
-    <label>מה מציירים? <select id="dKind"><option value="axes">מערכת צירים</option><option value="tri">משולש</option><option value="table">טבלה</option></select></label>
+    <h3 style="margin:0 0 8px">טבלה חדשה</h3>
+    <label class="hidden">מה מציירים? <select id="dKind"><option value="axes">מערכת צירים</option><option value="tri">משולש</option><option value="table">טבלה</option></select></label>
     <div data-dk="axes" class="dgrid">
       <label>x מ- <input type="number" id="dX0" value="-5"></label><label>עד <input type="number" id="dX1" value="5"></label>
       <label>y מ- <input type="number" id="dY0" value="-5"></label><label>עד <input type="number" id="dY1" value="5"></label>
@@ -521,7 +545,7 @@ footer{padding-top:18px}
   <div class="msg" id="expMsg"></div>
 </section>
 </main>
-<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-צ</span></footer>
+<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ק</span></footer>
 
 <script>
 "use strict";
@@ -3215,7 +3239,7 @@ function edRender(){
           <button type="button" data-ea="up" title="להעלות">▲</button><button type="button" data-ea="down" title="להוריד">▼</button>
           <button type="button" data-ea="split" title="מציבים את הסמן בתוך השאלה, במקום שבו השאלה הבאה מתחילה">✂ פיצול כאן</button>
           ${i ? '<button type="button" data-ea="merge" title="לצרף לשאלה שמעל">⤴ איחוד עם הקודמת</button>' : ""}
-          <button type="button" data-ea="img">🖼 תמונה</button><button type="button" data-ea="draw">📐 שרטוט</button>
+          <button type="button" data-ea="img">🖼 תמונה</button><button type="button" data-ea="draw">📐 שרטוט</button><button type="button" data-ea="tbl">▦ טבלה</button>
           <button type="button" data-ea="del" title="מחיקת השאלה">🗑</button>
         </span>
       </div>
@@ -3275,7 +3299,8 @@ $("#testEd").addEventListener("click", e => {
     ED.qs.splice(i + 1, 0, { html: tmp.innerHTML, items:[{ id:nid(), sub:"", topic:ED.qs[i].items[0].topic || "", level:"", max:null, desc:"" }] });
   }
   else if (act === "img"){ $("#edFile").dataset.i = i; $("#edFile").click(); return; }
-  else if (act === "draw"){ openDraw(i); return; }
+  else if (act === "draw"){ openBoard(i, null); return; }
+  else if (act === "tbl"){ $("#dKind").value = "table"; openDraw(i); return; }
   else return;
   edSync(); edRender();
 });
@@ -3301,6 +3326,7 @@ $("#edImgBar").addEventListener("click", e => {
   const img = edImgSel, par = img.parentElement.getBoundingClientRect().width || 600;
   let w = img.getBoundingClientRect().width / par * 100;
   if (a.dataset.ia === "minus") w = Math.max(10, w - 10); else if (a.dataset.ia === "plus") w = Math.min(100, w + 10);
+  else if (a.dataset.ia === "edit"){ edSelectImg(null); openBoard(+img.closest(".edq").dataset.i, img); return; }
   else if (a.dataset.ia === "del"){ img.remove(); edSelectImg(null); edSave(); return; }
   img.style.width = w.toFixed(0) + "%"; img.style.height = "auto"; img.removeAttribute("width"); img.removeAttribute("height"); edSave(); edSelectImg(img);
 });
@@ -3437,6 +3463,241 @@ $("#edMoedB").onclick = async () => {
   } catch(e){ console.error(e); setMsg("#edMsg", "bad", "שגיאה: " + esc(e.message || e)); }
 };
 $("#edClose").onclick = () => { edSave(); $("#testEd").classList.add("hidden"); };
+
+/* =========================================================
+   THE DRAWING BOARD – drawings are built from objects (points, segments, angles…), each one stays movable,
+   and the recipe is kept on the picture, so a drawing opens again for editing. An existing picture opens as a background to fix on top of.
+   ========================================================= */
+let BD = null, bdTool = "sel", bdSel = -1, bdDrag = null, bdTmp = null, bdHist = [], bdFor = null, bdPanelFor = null;
+const BD_LET = "ABCDEFGHKLMNPQRST";
+const BD_HINT = { sel:"לוחצים על פריט כדי לבחור; גוררים כדי להזיז; גוררים עיגול כחול כדי לשנות.", point:"לוחצים במקום של הנקודה.", seg:"גוררים מנקודת ההתחלה עד הסוף.", line:"גוררים בין שתי נקודות שהישר עובר דרכן.", ray:"גוררים מנקודת המוצא לכיוון הקרן.", poly:"לוחצים על כל קודקוד; לסיום לוחצים שוב על הקודקוד הראשון.", circle:"גוררים מהמרכז החוצה.", angle:"שלוש לחיצות: נקודה על שוק אחת, הקודקוד, נקודה על השוק השנייה.", tick1:"לוחצים על צלע כדי לסמן אותה.", tick2:"לוחצים על צלע כדי לסמן אותה בשני קווים.", text:"לוחצים במקום של הטקסט, וכותבים בשדה שלמעלה.", patch:"גוררים מלבן לבן מעל מה שרוצים להעלים.", crop:"גוררים מלבן סביב החלק שרוצים להשאיר.", del:"לוחצים על פריט כדי למחוק אותו." };
+function bdPush(){ bdHist.push(JSON.stringify(BD)); if (bdHist.length > 80) bdHist.shift(); }
+function bdCtl(o){
+  switch (o.t){
+    case "point": case "tick": case "text": case "axes": return [[o.x, o.y]];
+    case "seg": case "patch": return [[o.x1, o.y1], [o.x2, o.y2]];
+    case "poly": return o.pts.map(p => [p[0], p[1]]);
+    case "circle": return [[o.cx, o.cy], [o.cx + o.r, o.cy]];
+    case "angle": return [[o.ax, o.ay], [o.vx, o.vy], [o.bx, o.by]];
+  }
+  return [];
+}
+function bdSet(o, k, x, y){
+  switch (o.t){
+    case "point": case "tick": case "text": case "axes": o.x = x; o.y = y; break;
+    case "seg": case "patch": if (k){ o.x2 = x; o.y2 = y; } else { o.x1 = x; o.y1 = y; } break;
+    case "poly": o.pts[k] = [x, y]; break;
+    case "circle": if (k) o.r = Math.max(4, Math.hypot(x - o.cx, y - o.cy)); else { o.cx = x; o.cy = y; } break;
+    case "angle": if (k === 0){ o.ax = x; o.ay = y; } else if (k === 1){ o.vx = x; o.vy = y; } else { o.bx = x; o.by = y; } break;
+  }
+}
+function bdMove(o, dx, dy){ if (o.t === "circle"){ o.cx += dx; o.cy += dy; return; } bdCtl(o).forEach((p, k) => bdSet(o, k, p[0] + dx, p[1] + dy)); }
+function bdAxRect(o){ return [o.x + o.x0 * o.u, o.y - o.y1 * o.u, o.x + o.x1 * o.u, o.y - o.y0 * o.u]; }
+function bdIn(o, x, y){ const r = bdAxRect(o); return x >= r[0] - 1 && x <= r[2] + 1 && y >= r[1] - 1 && y <= r[3] + 1; }
+function bdSnap(x, y, skip){
+  if (!$("#bdSnapOn").checked) return [x, y];
+  let best = null, bd = 10;
+  BD.objs.forEach((o, i) => { if (i === skip || /axes|patch|text|tick/.test(o.t)) return; (o.t === "circle" ? [[o.cx, o.cy]] : bdCtl(o)).forEach(p => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd){ bd = d; best = p; } }); });
+  if (best) return [best[0], best[1]];
+  const ax = BD.objs.find(o => o.t === "axes" && bdIn(o, x, y));
+  if (ax){ const h = ax.u / 2; return [ax.x + Math.round((x - ax.x) / h) * h, ax.y + Math.round((y - ax.y) / h) * h]; }
+  return [x, y];
+}
+function bdEnds(o){
+  const dx = o.x2 - o.x1, dy = o.y2 - o.y1;
+  if (!o.kind || o.kind === "seg" || Math.hypot(dx, dy) < 2) return [o.x1, o.y1, o.x2, o.y2];
+  const ax = BD.objs.find(a => a.t === "axes" && bdIn(a, o.x1, o.y1) && bdIn(a, o.x2, o.y2));
+  const R = ax ? bdAxRect(ax) : [6, 6, BD.w - 6, BD.h - 6];
+  let t0 = o.kind === "ray" ? 0 : -1e9, t1 = 1e9;
+  const clip = (p, q) => { if (Math.abs(p) < 1e-9) return q >= 0; const r = q / p; if (p < 0){ if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; } return true; };
+  if (clip(-dx, o.x1 - R[0]) && clip(dx, R[2] - o.x1) && clip(-dy, o.y1 - R[1]) && clip(dy, R[3] - o.y1)) return [o.x1 + t0 * dx, o.y1 + t0 * dy, o.x1 + t1 * dx, o.y1 + t1 * dy];
+  return [o.x1, o.y1, o.x2, o.y2];
+}
+function bdAngle(o){ const a1 = Math.atan2(o.ay - o.vy, o.ax - o.vx), a2 = Math.atan2(o.by - o.vy, o.bx - o.vx); let d = a2 - a1; while (d > Math.PI) d -= 2 * Math.PI; while (d <= -Math.PI) d += 2 * Math.PI; return [a1, d]; }
+const bdN = v => Math.round(v * 10) / 10;
+function bdObj(o, i, ex){
+  const K = 'stroke="#000" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"', T = 'font-family="Arial" font-weight="bold" font-size="16" text-anchor="middle" fill="#000"';
+  const hit = s => ex ? "" : s; let s = "";
+  switch (o.t){
+    case "point": s = `<circle cx="${bdN(o.x)}" cy="${bdN(o.y)}" r="3.6" fill="#000"/>` + (o.label ? `<text x="${bdN(o.x + 11)}" y="${bdN(o.y - 8)}" ${T}>${esc(o.label)}</text>` : "") + hit(`<circle cx="${o.x}" cy="${o.y}" r="13" fill="transparent"/>`); break;
+    case "seg": { const e = bdEnds(o).map(bdN); s = `<line x1="${e[0]}" y1="${e[1]}" x2="${e[2]}" y2="${e[3]}" ${K}${o.dash ? ' stroke-dasharray="7 6"' : ""}/>` + hit(`<line x1="${e[0]}" y1="${e[1]}" x2="${e[2]}" y2="${e[3]}" stroke="transparent" stroke-width="18"/>`); break; }
+    case "poly": { const pts = o.pts.map(p => bdN(p[0]) + "," + bdN(p[1])).join(" "), tag = o.open ? "polyline" : "polygon";
+      s = `<${tag} points="${pts}" ${K}${o.dash ? ' stroke-dasharray="7 6"' : ""}/>` + hit(`<${tag} points="${pts}" fill="none" stroke="transparent" stroke-width="18"/>`);
+      if (o.labels && !o.open){ const cx = o.pts.reduce((a, p) => a + p[0], 0) / o.pts.length, cy = o.pts.reduce((a, p) => a + p[1], 0) / o.pts.length;
+        o.pts.forEach((p, k) => { const ch = [...o.labels][k]; if (!ch || ch === " ") return; const d = Math.hypot(p[0] - cx, p[1] - cy) || 1; s += `<text x="${bdN(p[0] + (p[0] - cx) / d * 17)}" y="${bdN(p[1] + (p[1] - cy) / d * 17 + 6)}" ${T}>${esc(ch)}</text>`; }); }
+      break; }
+    case "circle": s = `<circle cx="${bdN(o.cx)}" cy="${bdN(o.cy)}" r="${bdN(o.r)}" ${K}/>` + hit(`<circle cx="${o.cx}" cy="${o.cy}" r="${o.r}" fill="none" stroke="transparent" stroke-width="18"/>`); break;
+    case "angle": { const [a1, d] = bdAngle(o), r = 26, P = (a, rr) => [bdN(o.vx + rr * Math.cos(a)), bdN(o.vy + rr * Math.sin(a))];
+      if (Math.abs(Math.abs(d) - Math.PI / 2) < 0.035){ const q = 15, p1 = P(a1, q), p3 = P(a1 + d, q), p2 = [bdN(p1[0] + p3[0] - o.vx), bdN(p1[1] + p3[1] - o.vy)]; s = `<path d="M${p1} L${p2} L${p3}" stroke="#000" stroke-width="1.6" fill="none"/>`; }
+      else { const p1 = P(a1, r), p2 = P(a1 + d, r); s = `<path d="M${p1} A${r} ${r} 0 0 ${d > 0 ? 1 : 0} ${p2}" stroke="#000" stroke-width="1.6" fill="none"/>`; }
+      if (o.label){ const m = P(a1 + d / 2, r + 17); s += `<text x="${m[0]}" y="${m[1] + 5}" ${T.replace('"16"', '"14"')}>${esc(o.label)}</text>`; }
+      s += hit(`<circle cx="${o.vx}" cy="${o.vy}" r="24" fill="transparent"/>`); break; }
+    case "tick": { const nx = Math.cos(o.ang + Math.PI / 2), ny = Math.sin(o.ang + Math.PI / 2), ux = Math.cos(o.ang), uy = Math.sin(o.ang);
+      for (let k = 0; k < o.n; k++){ const off = (k - (o.n - 1) / 2) * 6, cx = o.x + ux * off, cy = o.y + uy * off; s += `<line x1="${bdN(cx - nx * 7)}" y1="${bdN(cy - ny * 7)}" x2="${bdN(cx + nx * 7)}" y2="${bdN(cy + ny * 7)}" stroke="#000" stroke-width="1.8"/>`; }
+      s += hit(`<circle cx="${o.x}" cy="${o.y}" r="12" fill="transparent"/>`); break; }
+    case "text": s = `<text x="${bdN(o.x)}" y="${bdN(o.y)}" font-family="Arial" font-size="${o.size || 16}" text-anchor="middle" fill="#000"${/[א-ת]/.test(o.label || "") ? ' direction="rtl"' : ""}${o.bold === false ? "" : ' font-weight="bold"'}>${esc(o.label || "")}</text>` + hit(`<rect x="${o.x - 30}" y="${o.y - 18}" width="60" height="26" fill="transparent"/>`); break;
+    case "patch": { const x = Math.min(o.x1, o.x2), y = Math.min(o.y1, o.y2), w = Math.abs(o.x2 - o.x1), h = Math.abs(o.y2 - o.y1); s = `<rect x="${bdN(x)}" y="${bdN(y)}" width="${bdN(w)}" height="${bdN(h)}" fill="#fff"${ex ? "" : ' stroke="#9bb" stroke-dasharray="4 4"'}/>`; break; }
+    case "axes": { const X = v => bdN(o.x + v * o.u), Y = v => bdN(o.y - v * o.u), F = 'font-family="Arial" fill="#000"';
+      if (o.grid){ for (let v = o.x0; v <= o.x1; v++) s += `<line x1="${X(v)}" y1="${Y(o.y0)}" x2="${X(v)}" y2="${Y(o.y1)}" stroke="#bdbdbd" stroke-width=".8"/>`; for (let v = o.y0; v <= o.y1; v++) s += `<line x1="${X(o.x0)}" y1="${Y(v)}" x2="${X(o.x1)}" y2="${Y(v)}" stroke="#bdbdbd" stroke-width=".8"/>`; }
+      s += hit(`<rect x="${X(o.x0)}" y="${Y(o.y1)}" width="${(o.x1 - o.x0) * o.u}" height="${(o.y1 - o.y0) * o.u}" fill="transparent"/>`);
+      s += `<line x1="${X(o.x0)}" y1="${Y(0)}" x2="${X(o.x1) + 12}" y2="${Y(0)}" stroke="#000" stroke-width="1.6"/><line x1="${X(0)}" y1="${Y(o.y0)}" x2="${X(0)}" y2="${Y(o.y1) - 12}" stroke="#000" stroke-width="1.6"/><path d="M${X(o.x1) + 12} ${Y(0)}l-7 -4v8z M${X(0)} ${Y(o.y1) - 12}l-4 7h8z" fill="#000"/><text x="${X(o.x1) + 8}" y="${Y(0) + 17}" ${F} font-style="italic" font-size="13">x</text><text x="${X(0) + 9}" y="${Y(o.y1) - 4}" ${F} font-style="italic" font-size="13">y</text>`;
+      if (o.nums){ for (let v = o.x0; v <= o.x1; v++) if (v) s += `<text x="${X(v)}" y="${Y(0) + 13}" text-anchor="middle" font-size="11" ${F}>${v}</text>`; for (let v = o.y0; v <= o.y1; v++) if (v) s += `<text x="${X(0) - 5}" y="${Y(v) + 4}" text-anchor="end" font-size="11" ${F}>${v}</text>`; }
+      break; }
+  }
+  return ex ? s : `<g data-i="${i}">${s}</g>`;
+}
+function bdInner(ex){
+  let s = `<rect width="${BD.w}" height="${BD.h}" fill="#fff"/>`;
+  if (BD.bg) s += `<image href="${BD.bg}" xlink:href="${BD.bg}" x="0" y="0" width="${BD.w}" height="${BD.h}" preserveAspectRatio="none"${!ex && $("#bdGhost").checked ? ' opacity=".3"' : ""}/>`;
+  BD.objs.forEach((o, i) => s += bdObj(o, i, ex));
+  if (ex) return s;
+  if (BD.crop){ const c = BD.crop; s += `<path d="M0 0H${BD.w}V${BD.h}H0Z M${c[0]} ${c[1]}V${c[1] + c[3]}H${c[0] + c[2]}V${c[1]}Z" fill="#2B2D42" opacity=".28" pointer-events="none"/><rect x="${c[0]}" y="${c[1]}" width="${c[2]}" height="${c[3]}" fill="none" stroke="#2C7673" stroke-dasharray="6 4" pointer-events="none"/>`; }
+  if (Array.isArray(bdTmp)) bdTmp.forEach(p => s += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#E07A5F" pointer-events="none"/>`);
+  const o = BD.objs[bdSel];
+  if (o && bdTool === "sel") bdCtl(o).forEach((p, k) => s += `<circle data-h="${k}" cx="${p[0]}" cy="${p[1]}" r="7" fill="#fff" stroke="#1D6FD6" stroke-width="2.4" style="cursor:grab"/>`);
+  return s;
+}
+function bdDraw(){
+  const sv = $("#bdSvg"); sv.setAttribute("viewBox", `0 0 ${BD.w} ${BD.h}`); sv.style.aspectRatio = BD.w + " / " + BD.h; sv.innerHTML = bdInner(false);
+  $("#bdGhostL").classList.toggle("hidden", !BD.bg); $("#bdBgDel").classList.toggle("hidden", !BD.bg);
+  if (bdPanelFor !== bdSel) bdPanel();
+}
+function bdPanel(){
+  bdPanelFor = bdSel; const o = BD.objs[bdSel], el = $("#bdPanel");
+  if (!o || bdTool !== "sel"){ el.innerHTML = ""; return; }
+  let h = "";
+  if (o.t === "point") h = `<label>אות <input data-bp="label" value="${esc(o.label || "")}" maxlength="6" dir="ltr" style="width:70px"></label>`;
+  else if (o.t === "text") h = `<label>טקסט <input data-bp="label" value="${esc(o.label || "")}" style="width:190px"></label><label>גודל <input type="number" data-bp="size" value="${o.size || 16}" min="9" max="40" style="width:60px"></label>`;
+  else if (o.t === "angle") h = `<label>כיתוב <input data-bp="label" value="${esc(o.label || "")}" dir="ltr" style="width:90px" placeholder="α / 40°"></label><button type="button" data-bp="deg">הצגת המעלות</button>`;
+  else if (o.t === "poly") h = `<label>אותיות הקודקודים <input data-bp="labels" value="${esc(o.labels || "")}" dir="ltr" style="width:100px"></label><label><input type="checkbox" data-bp="dash"${o.dash ? " checked" : ""}> קו מקווקו</label>`;
+  else if (o.t === "seg") h = `<label><input type="checkbox" data-bp="dash"${o.dash ? " checked" : ""}> קו מקווקו</label><span>אורך על המסך: ${Math.round(Math.hypot(o.x2 - o.x1, o.y2 - o.y1))}</span>`;
+  else if (o.t === "axes") h = `<label>x מ- <input type="number" data-bp="x0" value="${o.x0}" style="width:56px"></label><label>עד <input type="number" data-bp="x1" value="${o.x1}" style="width:56px"></label><label>y מ- <input type="number" data-bp="y0" value="${o.y0}" style="width:56px"></label><label>עד <input type="number" data-bp="y1" value="${o.y1}" style="width:56px"></label><label>גודל משבצת <input type="number" data-bp="u" value="${o.u}" min="12" max="60" style="width:56px"></label><label><input type="checkbox" data-bp="grid"${o.grid ? " checked" : ""}> רשת</label><label><input type="checkbox" data-bp="nums"${o.nums ? " checked" : ""}> מספרים</label>`;
+  el.innerHTML = h + `<button type="button" data-bp="del">🗑 מחיקת הפריט</button>`;
+}
+function bdSetTool(t){
+  if (bdTmp && !Array.isArray(bdTmp) && bdTmp.t === "poly"){ if (bdTmp.pts.length >= 3) bdTmp.open = false; else BD.objs.splice(BD.objs.indexOf(bdTmp), 1); }
+  bdTmp = null; bdTool = t; if (t !== "sel") bdSel = -1; bdPanelFor = null;
+  document.querySelectorAll("#bdTools [data-bt]").forEach(b => b.classList.toggle("on", b.dataset.bt === t));
+  $("#bdHint").textContent = BD_HINT[t] || ""; $("#bdSvg").style.cursor = t === "sel" ? "default" : "crosshair"; bdDraw();
+}
+function bdNextLetter(){ const used = BD.objs.map(o => (o.t === "point" ? o.label : o.t === "poly" ? o.labels : "") || "").join(""); return [...BD_LET].find(c => !used.includes(c)) || ""; }
+function bdPos(e){ const r = $("#bdSvg").getBoundingClientRect(); return [(e.clientX - r.left) / r.width * BD.w, (e.clientY - r.top) / r.height * BD.h]; }
+function bdNearEdge(x, y){
+  let best = null, bd = 16;
+  BD.objs.forEach(o => { const E = []; if (o.t === "seg") E.push([o.x1, o.y1, o.x2, o.y2]); if (o.t === "poly" && !o.open) o.pts.forEach((p, k) => { const q = o.pts[(k + 1) % o.pts.length]; E.push([p[0], p[1], q[0], q[1]]); });
+    E.forEach(e => { const dx = e[2] - e[0], dy = e[3] - e[1], L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - e[0]) * dx + (y - e[1]) * dy) / L)), d = Math.hypot(x - e[0] - t * dx, y - e[1] - t * dy); if (d < bd){ bd = d; best = e; } }); });
+  return best;
+}
+$("#bdSvg").addEventListener("pointerdown", e => {
+  if (!BD) return; e.preventDefault(); const sv = $("#bdSvg"); try { sv.setPointerCapture(e.pointerId); } catch(_){}
+  const raw = bdPos(e), hEl = e.target.closest("[data-h]"), oEl = e.target.closest("[data-i]"), oi = oEl ? +oEl.dataset.i : -1;
+  if (bdTool === "sel"){
+    if (hEl && bdSel >= 0){ bdDrag = { mode:"h", k:+hEl.dataset.h, pushed:false }; return; }
+    bdSel = oi; if (oi >= 0) bdDrag = { mode:"move", last:raw, pushed:false }; bdDraw(); return;
+  }
+  if (bdTool === "del"){ if (oi >= 0){ bdPush(); BD.objs.splice(oi, 1); bdDraw(); } return; }
+  const p = bdSnap(raw[0], raw[1], -1);
+  if (bdTool === "point"){ bdPush(); BD.objs.push({ t:"point", x:p[0], y:p[1], label:bdNextLetter() }); bdDraw(); return; }
+  if (bdTool === "text"){ bdPush(); BD.objs.push({ t:"text", x:raw[0], y:raw[1], label:"טקסט", size:16 }); bdSel = BD.objs.length - 1; bdTool = "sel"; bdSetTool("sel"); bdSel = BD.objs.length - 1; bdPanelFor = null; bdDraw(); const inp = document.querySelector('#bdPanel [data-bp="label"]'); if (inp){ inp.focus(); inp.select(); } return; }
+  if (bdTool === "tick1" || bdTool === "tick2"){ const ed = bdNearEdge(raw[0], raw[1]); if (ed){ bdPush(); BD.objs.push({ t:"tick", x:(ed[0] + ed[2]) / 2, y:(ed[1] + ed[3]) / 2, ang:Math.atan2(ed[3] - ed[1], ed[2] - ed[0]), n: bdTool === "tick2" ? 2 : 1 }); bdDraw(); } return; }
+  if (bdTool === "angle"){ if (!Array.isArray(bdTmp)) bdTmp = []; bdTmp.push(p);
+    if (bdTmp.length === 3){ bdPush(); BD.objs.push({ t:"angle", ax:bdTmp[0][0], ay:bdTmp[0][1], vx:bdTmp[1][0], vy:bdTmp[1][1], bx:bdTmp[2][0], by:bdTmp[2][1], label:"" }); bdTmp = null; } bdDraw(); return; }
+  if (bdTool === "poly"){
+    if (!bdTmp){ bdPush(); bdTmp = { t:"poly", pts:[p], open:true, labels:"" }; BD.objs.push(bdTmp); }
+    else if (bdTmp.pts.length >= 3 && Math.hypot(raw[0] - bdTmp.pts[0][0], raw[1] - bdTmp.pts[0][1]) < 14){ bdTmp.open = false; bdTmp = null; }
+    else bdTmp.pts.push(p);
+    bdDraw(); return;
+  }
+  if (bdTool === "crop"){ bdPush(); bdDrag = { mode:"crop", s:raw }; return; }
+  bdPush();
+  const o = bdTool === "circle" ? { t:"circle", cx:p[0], cy:p[1], r:1 } : bdTool === "patch" ? { t:"patch", x1:raw[0], y1:raw[1], x2:raw[0], y2:raw[1] } : { t:"seg", kind:bdTool, x1:p[0], y1:p[1], x2:p[0], y2:p[1] };
+  BD.objs.push(o); bdDrag = { mode:"new", o };
+});
+$("#bdSvg").addEventListener("pointermove", e => {
+  if (!bdDrag || !BD) return; const raw = bdPos(e), d = bdDrag;
+  if (d.mode === "move"){ const o = BD.objs[bdSel]; if (!o) return; if (!d.pushed){ if (Math.hypot(raw[0] - d.last[0], raw[1] - d.last[1]) < 3) return; bdPush(); d.pushed = true; } bdMove(o, raw[0] - d.last[0], raw[1] - d.last[1]); d.last = raw; }
+  else if (d.mode === "h"){ const o = BD.objs[bdSel]; if (!o) return; if (!d.pushed){ bdPush(); d.pushed = true; } const p = /patch|text|tick/.test(o.t) ? raw : bdSnap(raw[0], raw[1], bdSel); bdSet(o, d.k, p[0], p[1]); }
+  else if (d.mode === "crop"){ BD.crop = [Math.min(d.s[0], raw[0]), Math.min(d.s[1], raw[1]), Math.abs(raw[0] - d.s[0]), Math.abs(raw[1] - d.s[1])].map(Math.round); }
+  else if (d.mode === "new"){ const o = d.o; if (o.t === "circle") o.r = Math.max(1, Math.hypot(raw[0] - o.cx, raw[1] - o.cy)); else { const p = o.t === "patch" ? raw : bdSnap(raw[0], raw[1], BD.objs.length - 1); o.x2 = p[0]; o.y2 = p[1]; } }
+  bdDraw();
+});
+function bdUp(){
+  const d = bdDrag; bdDrag = null; if (!d || !BD) return;
+  if (d.mode === "new"){ const o = d.o, small = o.t === "circle" ? o.r < 5 : Math.hypot(o.x2 - o.x1, o.y2 - o.y1) < 5; if (small){ BD.objs.splice(BD.objs.indexOf(o), 1); bdHist.pop(); } }
+  if (d.mode === "crop" && BD.crop && (BD.crop[2] < 20 || BD.crop[3] < 20)){ BD.crop = null; }
+  if (d.mode === "move" || d.mode === "h") bdPanelFor = null;
+  bdDraw();
+}
+$("#bdSvg").addEventListener("pointerup", bdUp); $("#bdSvg").addEventListener("pointercancel", bdUp);
+$("#bdTools").addEventListener("click", e => { const b = e.target.closest("[data-bt]"); if (b) bdSetTool(b.dataset.bt); });
+$("#bdPanel").addEventListener("input", e => {
+  const f = e.target.dataset.bp, o = BD.objs[bdSel]; if (!f || !o || e.target.tagName === "BUTTON") return;
+  if (!bdPanel.typing){ bdPush(); bdPanel.typing = true; setTimeout(() => bdPanel.typing = false, 1500); }
+  if (e.target.type === "checkbox") o[f] = e.target.checked;
+  else if (e.target.type === "number"){ const v = parseFloat(e.target.value); if (isNaN(v)) return; o[f] = f === "x0" || f === "y0" ? Math.min(0, Math.round(v)) : f === "x1" || f === "y1" ? Math.max(1, Math.round(v)) : v; }
+  else o[f] = e.target.value;
+  bdDraw();
+});
+$("#bdPanel").addEventListener("click", e => {
+  const f = e.target.dataset.bp, o = BD.objs[bdSel]; if (!o) return;
+  if (f === "del"){ bdPush(); BD.objs.splice(bdSel, 1); bdSel = -1; bdDraw(); }
+  if (f === "deg"){ bdPush(); o.label = Math.round(Math.abs(bdAngle(o)[1]) * 180 / Math.PI) + "°"; bdPanelFor = null; bdDraw(); }
+});
+$("#bdPreset").onchange = e => {
+  const v = e.target.value; e.target.value = ""; if (!v) return; bdPush();
+  const cx = BD.w / 2, cy = BD.h / 2, L = bdNextLetter(), nx = n => { const used = BD.objs.map(o => (o.label || o.labels || "")).join("") ; return [...BD_LET].filter(c => !used.includes(c)).slice(0, n).join(""); };
+  if (v === "axes") BD.objs.unshift({ t:"axes", x:Math.round(cx), y:Math.round(cy), u:28, x0:-6, x1:6, y0:-5, y1:5, grid:true, nums:true });
+  else if (v === "q1") BD.objs.unshift({ t:"axes", x:Math.round(cx - 150), y:Math.round(cy + 130), u:30, x0:0, x1:10, y0:0, y1:8, grid:true, nums:true });
+  else {
+    const S = { tri:[[-150, 90], [150, 90], [50, -100]], right:[[-130, 90], [150, 90], [-130, -90]], iso:[[-120, 90], [120, 90], [0, -110]], equi:[[-110, 95], [110, 95], [0, -95.5]], rect:[[-150, 80], [150, 80], [150, -80], [-150, -80]], square:[[-100, 100], [100, 100], [100, -100], [-100, -100]] }[v];
+    const pts = S.map(p => [cx + p[0], cy + p[1]]); BD.objs.push({ t:"poly", pts, open:false, labels:nx(pts.length) });
+    if (v === "right") BD.objs.push({ t:"angle", ax:pts[1][0], ay:pts[1][1], vx:pts[0][0], vy:pts[0][1], bx:pts[2][0], by:pts[2][1], label:"" });
+    if (v === "iso"){ BD.objs.push({ t:"tick", x:(pts[0][0] + pts[2][0]) / 2, y:(pts[0][1] + pts[2][1]) / 2, ang:Math.atan2(pts[2][1] - pts[0][1], pts[2][0] - pts[0][0]), n:1 }, { t:"tick", x:(pts[1][0] + pts[2][0]) / 2, y:(pts[1][1] + pts[2][1]) / 2, ang:Math.atan2(pts[2][1] - pts[1][1], pts[2][0] - pts[1][0]), n:1 }); }
+  }
+  bdSetTool("sel");
+};
+$("#bdUndo").onclick = () => { if (!bdHist.length) return; BD = JSON.parse(bdHist.pop()); bdSel = -1; bdTmp = null; bdPanelFor = null; bdDraw(); };
+$("#bdGhost").onchange = bdDraw;
+$("#bdBgDel").onclick = () => { if (!confirm("למחוק את התמונה המקורית ולהשאיר רק את מה ששורטט מעליה?")) return; bdPush(); BD.bg = null; bdDraw(); };
+$("#boardDlg").addEventListener("keydown", e => { if ((e.key === "Delete" || e.key === "Backspace") && !/INPUT|SELECT/.test(e.target.tagName) && BD.objs[bdSel]){ e.preventDefault(); bdPush(); BD.objs.splice(bdSel, 1); bdSel = -1; bdDraw(); } });
+async function openBoard(i, img){
+  bdFor = { i, img }; bdHist = []; bdSel = -1; bdTmp = null; bdDrag = null; bdPanelFor = null; BD = null;
+  if (img && img.dataset.board){ try { BD = JSON.parse(decodeURIComponent(img.dataset.board)); } catch(e){ BD = null; } }
+  if (!BD){
+    BD = { w:640, h:420, bg:null, objs:[], crop:null, sc:2 };
+    if (img && img.naturalWidth){
+      const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d").drawImage(img, 0, 0);
+      try { BD.bg = c.toDataURL("image/png"); } catch(e){ alert("לא הצלחתי לפתוח את התמונה הזו בלוח."); return; }
+      BD.w = Math.min(680, Math.max(320, c.width)); BD.h = Math.round(BD.w * c.height / c.width); BD.sc = Math.min(4, Math.max(2, c.width / BD.w));
+    }
+  }
+  $("#bdGhost").checked = false; $("#boardDlg").showModal(); bdSetTool(BD.bg && !BD.objs.length ? "patch" : BD.objs.length ? "sel" : "seg");
+}
+async function bdPng(){
+  const c0 = BD.crop || [0, 0, BD.w, BD.h], sc = BD.sc || 2;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${c0[2] * sc}" height="${c0[3] * sc}" viewBox="${c0.join(" ")}">${bdInner(true)}</svg>`;
+  const im = new Image(); await new Promise((r, j) => { im.onload = r; im.onerror = j; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+  const c = document.createElement("canvas"); c.width = Math.round(c0[2] * sc); c.height = Math.round(c0[3] * sc); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+  if (BD.crop || BD.bg) return [c.toDataURL("image/png"), c0[2]];
+  // a drawing from scratch goes out without the empty board around it
+  const d = g.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2){ const k = (y * c.width + x) * 4; if (d[k] < 235 || d[k + 1] < 235 || d[k + 2] < 235){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+  if (x1 < 0) return [c.toDataURL("image/png"), c0[2]];
+  const m = 10 * sc; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(c.width, x1 + m); y1 = Math.min(c.height, y1 + m);
+  const t = document.createElement("canvas"); t.width = x1 - x0; t.height = y1 - y0; t.getContext("2d").drawImage(c, x0, y0, t.width, t.height, 0, 0, t.width, t.height);
+  return [t.toDataURL("image/png"), t.width / sc];
+}
+$("#bdCancel").onclick = () => $("#boardDlg").close();
+$("#bdOk").onclick = async () => {
+  bdSetTool("sel"); bdSel = -1;
+  try {
+    const [url, w] = await bdPng(), rec = encodeURIComponent(JSON.stringify(BD));
+    if (bdFor.img && bdFor.img.isConnected){ bdFor.img.src = url; bdFor.img.dataset.board = rec; bdFor.img.removeAttribute("width"); bdFor.img.removeAttribute("height"); bdFor.img.style.height = "auto"; await new Promise(r => setTimeout(r, 30)); edSave(); }
+    else edInsert(document.querySelectorAll("#edPaper .edq")[bdFor.i], `<p style="text-align:center"><img src="${url}" data-board="${rec}" style="width:${Math.min(92, Math.max(20, Math.round(w / 7.6)))}%"></p>`);
+    $("#boardDlg").close();
+  } catch(e){ console.error(e); alert("לא הצלחתי להכין את השרטוט: " + (e.message || e)); }
+};
+$("#edPaper").addEventListener("dblclick", e => { const im = e.target; if (im.tagName === "IMG" && im.closest(".edq")){ edSelectImg(null); openBoard(+im.closest(".edq").dataset.i, im); } });
 
 /* init */
 if (restore()){
