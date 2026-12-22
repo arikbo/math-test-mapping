@@ -234,6 +234,15 @@ footer{padding-top:18px}
 .ovsubs{display:flex;flex-wrap:wrap;gap:6px 12px}.ovsubs label{font-weight:700}.ovsubs input{width:64px;flex:none}
 .ovpop-f{display:flex;justify-content:flex-end}
 .brow select[data-e=nsubs]{min-width:120px}
+.ovhead{position:relative}.ovhead #ovAddBtn{float:left;margin-inline-start:12px}
+.overview.adding .ovpage{cursor:crosshair;outline:3px dashed var(--brand);outline-offset:2px}
+.overview.adding .ovbox{pointer-events:none}
+.ovpop-f{gap:8px;flex-wrap:wrap}
+@keyframes ovIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+@keyframes ovScan{from{top:-16%}to{top:104%}}
+.overview.fresh .ovbox{animation:ovIn .45s cubic-bezier(.2,.9,.3,1.2) both}
+.overview.fresh .ovpage::after{content:"";position:absolute;inset-inline:0;height:16%;top:-16%;z-index:4;pointer-events:none;background:linear-gradient(180deg,transparent,#2C767340 70%,#2C7673);border-bottom:2px solid #2C7673;animation:ovScan 1.5s cubic-bezier(.4,0,.2,1) both}
+@media (prefers-reduced-motion:reduce){.overview.fresh .ovbox,.overview.fresh .ovpage::after{animation:none}}
 .ovchip{position:absolute;top:-1px;inset-inline-end:-1px;background:var(--c);color:#fff;font:700 12px/1.5 Assistant,sans-serif;padding:1px 9px;border-radius:0 6px 0 8px;white-space:nowrap;max-width:98%;overflow:hidden;text-overflow:ellipsis}
 /* wizard with live page preview */
 .wiz{border-color:var(--brand);background:#F4FAF8}
@@ -446,7 +455,7 @@ footer{padding-top:18px}
   <div class="msg" id="expMsg"></div>
 </section>
 </main>
-<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ע</span></footer>
+<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-פ</span></footer>
 
 <script>
 "use strict";
@@ -1138,19 +1147,20 @@ function renderOverview(){
   const qs = questionGroups(), by = Object.fromEntries(qs.map((g, i) => [g.q, { g, i }]));
   const topics = new Set(state.items.map(i => i.topic).filter(Boolean));
   const total = sumMax(), ok = Math.abs(total - 100) < 0.01;
-  let h = `<div class="ovhead"><h3>כך קראתי את המבחן</h3><p class="legend" style="margin:0">כל שאלה מסומנת על הדף עצמו, עם הניקוד והנושא שזיהיתי. לוחצים על שאלה, ומתקנים במקום: נושא, סעיפים וניקוד.</p></div>
+  let nBox = 0;
+  let h = `<div class="ovhead"><button type="button" class="btn${ovAdd ? " primary" : ""}" id="ovAddBtn">${ovAdd ? "לחצו על הדף, במקום שבו השאלה מתחילה" : "＋ חסרה שאלה? מסמנים אותה על הדף"}</button><h3>כך קראתי את המבחן</h3><p class="legend" style="margin:0">כל שאלה מסומנת על הדף עצמו, עם הניקוד והנושא שזיהיתי. לוחצים על שאלה, ומתקנים במקום: נושא, סעיפים וניקוד.</p></div>
   <div class="ovstats"><div><b>${qs.length}</b><span>שאלות</span></div><div><b>${state.items.length}</b><span>סעיפים לניקוד</span></div><div class="${ok ? "good" : "warn"}"><b>${fmt(total)}</b><span>נקודות${ok ? " ✓" : ""}</span></div><div><b>${topics.size}</b><span>נושאים</span></div><div><b>${pageViews.length}</b><span>עמודים</span></div></div>
   ${insightsHtml()}
   <div class="ovpages">`;
   for (const pv of pageViews){
     h += pv.html
-      ? `<figure class="ovpage" style="height:${Math.round(pv.h * 440 / pv.w)}px"><div class="ovdoc" style="width:${pv.w}px;height:${pv.h}px;transform:scale(${(440 / pv.w).toFixed(4)})">${pv.html}</div>`
-      : `<figure class="ovpage"><img src="${pv.src}" alt="עמוד ${pv.page} של המבחן">`;
+      ? `<figure class="ovpage" data-pg="${pv.page}" style="height:${Math.round(pv.h * 440 / pv.w)}px"><div class="ovdoc" style="width:${pv.w}px;height:${pv.h}px;transform:scale(${(440 / pv.w).toFixed(4)})">${pv.html}</div>`
+      : `<figure class="ovpage" data-pg="${pv.page}"><img src="${pv.src}" alt="עמוד ${pv.page} של המבחן">`;
     for (const b of pv.boxes){
-      const e = by[b.q]; if (!e) continue;
+      const e = by[b.q]; if (!e) continue; nBox++;
       const col = QCOL[e.i % QCOL.length], tp = [...new Set(e.g.its.map(x => x.topic).filter(Boolean))].join(", ");
       const miss = e.g.its.some(x => x.max == null);
-      h += `<button type="button" class="ovbox" data-ovq="${esc(b.q)}" style="top:${(b.top * 100).toFixed(2)}%;height:${(b.h * 100).toFixed(2)}%;--c:${col}" title="לחצו לתיקון שאלה ${esc(b.q)}">
+      h += `<button type="button" class="ovbox" data-ovq="${esc(b.q)}" data-pg="${pv.page}" style="animation-delay:${(0.5 + nBox * 0.11).toFixed(2)}s;top:${(b.top * 100).toFixed(2)}%;height:${(b.h * 100).toFixed(2)}%;--c:${col}" title="לחצו לתיקון שאלה ${esc(b.q)}">
         <span class="ovchip">${b.cont ? `המשך שאלה ${esc(b.q)}` : `שאלה ${esc(b.q)} · ${miss ? "חסר ניקוד" : fmt(e.g.max) + " נק׳"}${e.g.its.length > 1 ? ` · ${e.g.its.length} סעיפים` : ""}${tp ? ` · ${esc(tp)}` : ""}`}</span></button>`;
     }
     h += `<figcaption>עמוד ${pv.page}</figcaption></figure>`;
@@ -1159,6 +1169,18 @@ function renderOverview(){
   el.innerHTML = h + "</div>";
   el.classList.remove("hidden");
   if (keep) el.querySelector(".ovpages").scrollLeft = keep;
+  el.classList.toggle("adding", ovAdd);
+  if (ovFresh){
+    // first look at a new test: a scan line runs down each page, the questions light up one by one, the numbers count up
+    ovFresh = false; el.classList.remove("fresh"); void el.offsetWidth; el.classList.add("fresh");
+    setTimeout(() => el.classList.remove("fresh"), 1200 + nBox * 110 + 800);
+    el.querySelectorAll(".ovstats b").forEach(bEl => {
+      const end = parseFloat(bEl.textContent); if (!(end > 0)) return;
+      const t0 = performance.now(), dur = 1100, dec = String(bEl.textContent).includes(".") ? 1 : 0;
+      const tick = t => { const k = Math.min(1, (t - t0) / dur), v = end * (1 - Math.pow(1 - k, 3)); bEl.textContent = k < 1 ? v.toFixed(dec) : fmt(end); if (k < 1) requestAnimationFrame(tick); };
+      bEl.textContent = "0"; requestAnimationFrame(tick);
+    });
+  }
   ovShowPop();
 }
 /* PDF → rows of text chunks {x, s}, top to bottom, right to left */
@@ -1587,6 +1609,7 @@ async function handleTestFile(file, all){
     $("#picWordRow").classList.add("hidden");
     pdfDoc = null; qShots = {}; docZip = null; docImgs = []; qImgs = {}; pageCache = {}; pageMode = ""; pageViews = []; renderOverview();
     $("#wiz").classList.add("hidden");
+    ovFresh = true; ovAdd = false; ovOpen = null;
     const text = await fileToText(file, all);
     prog("מזהה שאלות, סעיפים, ניקוד ונושאים…");
     $("#testText").value = text.trim();
@@ -2457,7 +2480,45 @@ function editorToItems(){
 }
 $("#openEditorBtn").onclick = () => openEditor("fix");
 /* fixing a question right on the page: topic, sub-items and points in a small card over the test */
-let ovOpen = null;
+let ovOpen = null, ovAdd = false, ovFresh = false;
+/* a question the site missed: the teacher clicks where it starts, on the page itself */
+function ovAddQuestionAt(fig, yFrac){
+  const page = +fig.dataset.pg, pv = pageViews.find(p => p.page === page); if (!pv) return;
+  const inside = pv.boxes.filter(b => yFrac > b.top + 0.012 && yFrac < b.top + b.h - 0.012).sort((a, b) => b.top - a.top)[0];
+  // the question just above the click (on this page, or the last one on earlier pages)
+  const before = inside || pv.boxes.filter(b => b.top + b.h <= yFrac + 0.012).sort((a, b) => b.top - a.top)[0]
+    || pageViews.filter(p => p.page < page).flatMap(p => p.boxes).slice(-1)[0];
+  const taken = new Set(state.items.map(i => String(i.q)));
+  let num = before ? +before.q + 1 : 1; while (taken.has(String(num))) num++;
+  const ans = prompt("מספר השאלה שמתחילה כאן:", String(num)); if (ans == null) return;
+  const q = ans.trim(); if (!q) return;
+  if (taken.has(q)){ alert(`שאלה ${q} כבר קיימת. אפשר ללחוץ עליה ולתקן.`); return; }
+  // the page: the question above ends here, the new one runs to where that one used to end (or to the next question)
+  let bottom;
+  if (inside){ bottom = inside.top + inside.h; inside.h = yFrac - inside.top; }
+  else { const next = pv.boxes.filter(b => b.top > yFrac).sort((a, b) => a.top - b.top)[0]; bottom = next ? next.top : 0.975; }
+  pv.boxes.push({ q, top:yFrac, h:Math.max(0.03, bottom - yFrac) });
+  // continuation boxes of the question above, on later pages, now belong to the new question
+  if (inside) pageViews.filter(p => p.page > page).forEach(p => p.boxes.forEach(b => { if (b.q === inside.q && b.cont) b.q = q; }));
+  const at = before ? state.items.map(i => String(i.q)).lastIndexOf(String(before.q)) + 1 : 0;
+  state.items.splice(at, 0, { id:nid(), q, sub:"", topic:"", level:"", max:null, desc:"", full:"" });
+  ovAdd = false; ovOpen = q; render(); save();
+}
+function ovRemoveQuestion(qn){
+  if (!confirm(`למחוק את שאלה ${qn} מהמיפוי? השטח שלה בדף יצורף לשאלה שמעליה.`)) return;
+  for (const pv of pageViews){
+    const mine = pv.boxes.filter(b => b.q === qn);
+    for (const m of mine){
+      const up = pv.boxes.filter(b => b !== m && b.q !== qn && b.top < m.top).sort((a, b) => b.top - a.top)[0];
+      if (up) up.h = Math.max(up.h, m.top + m.h - up.top);
+    }
+    pv.boxes = pv.boxes.filter(b => b.q !== qn);
+  }
+  const ids = new Set(state.items.filter(i => String(i.q) === qn).map(i => i.id));
+  state.items = state.items.filter(i => !ids.has(i.id));
+  state.students.forEach(st => ids.forEach(id => delete st.scores[id]));
+  ovOpen = null; render(); save();
+}
 function ovPopHtml(q){
   const noSub = !q.subs.length;
   return `<div class="ovpop" data-pop="${esc(q.q)}" role="dialog" aria-label="תיקון שאלה ${esc(q.q)}">
@@ -2466,7 +2527,7 @@ function ovPopHtml(q){
     <label>סעיפים <select data-pf="nsubs">${[0,2,3,4,5,6,7,8].map(n => `<option value="${n}"${n === q.subs.length ? " selected" : ""}>${n ? n + " סעיפים" : "בלי סעיפים"}</option>`).join("")}</select></label>
     ${noSub ? `<label>נקודות <input type="number" min="0" step="0.5" data-pf="pts" value="${q.pts ?? ""}"></label>`
       : `<div class="ovsubs">${q.subs.map((sb, k) => `<label>${esc(sb.letter)}. <input type="number" min="0" step="0.5" data-pf="sp" data-k="${k}" value="${sb.pts ?? ""}"></label>`).join("")}</div>`}
-    <div class="ovpop-f"><button type="button" class="btn" data-pfull>פתיחה בעורך המלא</button></div>
+    <div class="ovpop-f"><button type="button" class="btn" data-pdel>מחיקת השאלה</button><button type="button" class="btn" data-pfull>פתיחה בעורך המלא</button></div>
   </div>`;
 }
 function ovShowPop(){
@@ -2484,6 +2545,12 @@ function ovShowPop(){
   document.querySelectorAll(".ovbox").forEach(b => b.classList.toggle("sel", b.dataset.ovq === ovOpen));
 }
 $("#overview").addEventListener("click", e => {
+  if (e.target.closest("#ovAddBtn")){ ovAdd = !ovAdd; ovOpen = null; renderOverview(); return; }
+  if (ovAdd){
+    const fig = e.target.closest(".ovpage"); if (!fig) return;
+    const r = fig.getBoundingClientRect(); ovAddQuestionAt(fig, (e.clientY - r.top) / r.height); return;
+  }
+  if (e.target.closest("[data-pdel]")){ ovRemoveQuestion(ovOpen); return; }
   if (e.target.closest("[data-pclose]")){ ovOpen = null; ovShowPop(); document.querySelectorAll(".ovbox.sel").forEach(b => b.classList.remove("sel")); return; }
   if (e.target.closest("[data-pfull]")){
     const qn = ovOpen; ovOpen = null; ovShowPop(); openEditor("fix");
