@@ -118,6 +118,9 @@ footer{color:var(--muted);text-align:center;font-size:13px;padding:10px 16px 30p
 .btotal .bnote{font-size:14px;margin-top:2px;opacity:.85}
 .btotal .bmiss{font-weight:700}
 .muted{color:var(--muted)}
+.bshot{margin:4px 0 8px}
+.bshot summary{cursor:pointer;color:var(--muted);font-size:14px}
+.bshot img{display:block;max-width:100%;margin-top:6px;border:1px solid var(--line);border-radius:8px;background:#fff}
 .brow.missing{background:var(--bad-soft);border-radius:8px;padding:8px}
 .brow .tag{color:var(--bad);font-weight:700;font-size:14px}
 .brow .subs{display:flex;flex-wrap:wrap;gap:6px}
@@ -251,7 +254,7 @@ footer{color:var(--muted);text-align:center;font-size:13px;padding:10px 16px 30p
   <div class="msg" id="expMsg"></div>
 </section>
 </main>
-<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ז</span></footer>
+<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ח</span></footer>
 
 <script>
 "use strict";
@@ -667,11 +670,46 @@ async function fileToText(file){
   }
   return decodeText(await file.arrayBuffer());
 }
+/* ---------- a picture of every question, cut from the PDF page ---------- */
+let pdfDoc = null, qShots = {};
+async function buildShots(){
+  qShots = {};
+  if (!pdfDoc || !docPdfRows) return;
+  const nums = [...new Set(state.items.map(i => String(i.q)).filter(q => /^\d+$/.test(q)))];
+  if (!nums.length) return;
+  // the row where each question starts (in order, like the parser)
+  const starts = []; let k = 0;
+  for (const r of docPdfRows){
+    if (k >= nums.length || !r.meta) break;
+    const t = unreverse(normalize(r.map(c => c.s).join(" ")).trim()), n = nums[k];
+    const m = t.match(Q_RE) || t.match(NUM_Q_RE) || t.match(NUM_SP_RE) || t.match(BARE_NUM_RE);
+    if (m && String(+m[1]) === n){ starts.push({ q:n, meta:r.meta }); k++; }
+  }
+  if (!starts.length) return;
+  const SCALE = 1.6, pages = {};
+  const page = async p => pages[p] || (pages[p] = (async () => {
+    const pg = await pdfDoc.getPage(p), vp = pg.getViewport({ scale: SCALE });
+    const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+    await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    return { c, vp };
+  })());
+  for (let i = 0; i < starts.length; i++){
+    const a = starts[i], b = starts[i + 1];
+    const { c, vp } = await page(a.meta.page);
+    const top = Math.max(0, vp.convertToViewportPoint(0, a.meta.top + 1.6 * a.meta.h)[1]);
+    let bottom = b && b.meta.page === a.meta.page ? vp.convertToViewportPoint(0, b.meta.top + 1.2 * b.meta.h)[1] : c.height - 0.04 * c.height;
+    bottom = Math.min(c.height, Math.max(bottom, top + 40));
+    const out = document.createElement("canvas"); out.width = c.width; out.height = Math.round(bottom - top);
+    out.getContext("2d").drawImage(c, 0, top, c.width, out.height, 0, 0, c.width, out.height);
+    qShots[a.q] = out.toDataURL("image/jpeg", 0.8);
+  }
+}
 /* PDF → rows of text chunks {x, s}, top to bottom, right to left */
 async function pdfRows(buf){
   await loadLib("pdfjs");
   pdfjsLib.GlobalWorkerOptions.workerSrc = LIBS.pdfwork;
   const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  pdfDoc = pdf;
   const out = [];
   for (let p = 1; p <= pdf.numPages; p++){
     const page = await pdf.getPage(p);
@@ -692,9 +730,13 @@ async function pdfRows(buf){
       if (it.used) continue;
       const y = it.pts ? Math.round(it.y / 3) * 3 - 1 : Math.round(it.y / 3) * 3;
       if (!rows.has(y)) rows.set(y, []);
-      rows.get(y).push({ x0: it.x0, x1: it.x1, h: it.h, s: it.s });
+      rows.get(y).push({ x0: it.x0, x1: it.x1, h: it.h, s: it.s, y: it.y });
     }
-    [...rows.entries()].sort((a, b) => b[0] - a[0]).forEach(([, arr]) => out.push(fixPdfRow(pdfRowSegments(arr))));
+    [...rows.entries()].sort((a, b) => b[0] - a[0]).forEach(([, arr]) => {
+      const r = fixPdfRow(pdfRowSegments(arr));
+      r.meta = { page: p, top: Math.max(...arr.map(a => a.y + a.h)), h: Math.max(...arr.map(a => a.h)) };   // PDF units, from the bottom
+      out.push(r);
+    });
   }
   // some PDFs store Hebrew in visual (reversed) order: final letters then sit at the start of words
   const all = out.flat().map(c => c.s).join(" ");
@@ -1045,6 +1087,7 @@ async function handleTestFile(file){
   setMsg("#testMsg", "info", '<span class="spinner"></span> קורא את ' + esc(file.name) + "…");
   try {
     lastDocx = /\.docx$/i.test(file.name) ? { buf: await file.arrayBuffer(), name: file.name } : null;
+    pdfDoc = null; qShots = {};
     const text = await fileToText(file);
     $("#testText").value = text.trim();
     const auto = parseTest(text);
@@ -1052,6 +1095,7 @@ async function handleTestFile(file){
     const res = fromTable || auto;
     if (res.items.length) askKeepStudents();
     applyParsed(res, file.name);
+    if (pdfDoc && res.items.length) buildShots().then(() => { if (!$("#builder").classList.contains("hidden")) renderEditor(); }).catch(e => console.warn("shots", e));
     const unsure = Math.abs(sumMax() - 100) > 0.01 || state.items.some(i => i.max == null) || editorFromItems().some(q => q.missing);
     if ((unsure || res.noPoints) && res.items.length) openEditor("fix"); else $("#builder").classList.add("hidden");
     // Word file whose score table is missing or out of date → offer the same file with an updated table
@@ -1808,6 +1852,7 @@ function renderEditor(){
       <span class="bsum">= ${fmt(eQSum(q))} נק׳</span>
       <button class="mini add" type="button" data-epaste="${i}" title="הדבקת טקסט השאלה">📋</button>
       <button class="mini" type="button" data-edel="${i}" title="מחיקת שאלה">✕</button></div>`;
+    if (qShots[q.q]) h += `<details class="bshot" open><summary>השאלה כפי שהיא במבחן</summary><img src="${qShots[q.q]}" alt="צילום שאלה ${esc(q.q)}"></details>`;
     if (q.subs.length){
       if (q.stem) h += `<div class="bstem">${esc(q.stem)}</div>`;
       q.subs.forEach((sb, k) => h += `<div class="bline"><span class="bl">${esc(sb.letter)}.</span><span class="btxt">${esc(sb.full || sb.desc || "") || '<i class="muted">(בלי טקסט)</i>'}</span>${ptsIn(sb.pts, `data-e="sp" data-i="${i}" data-k="${k}"`)}</div>`);
@@ -2103,7 +2148,7 @@ $("#myWordBtn").onclick = () => {
 };
 $("#resetBtn").onclick = () => {
   if (!confirm("למחוק את כל המיפוי והתלמידים ולהתחיל מחדש?")) return;
-  state = freshState(); $("#testText").value = ""; $("#stuText").value = "";
+  state = freshState(); qShots = {}; pdfDoc = null; $("#testText").value = ""; $("#stuText").value = "";
   ["#testMsg", "#expMsg"].forEach(id => setMsg(id, "", ""));
   setMsg("#stuMsg", "info", DEFAULT_ROWS_NOTE);
   render(); save();
