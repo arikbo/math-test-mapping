@@ -400,7 +400,10 @@ function parseTest(raw){
     if (STOP_RE.test(line) && qs.length) break;
     const h = headerOf(line, qs.length ? (+q.num + 1) : 1);
     if (h){
-      q = { num: String(h.num), points: findPoints(line), text: [stripPoints(h.rest)], subs: [], pending: null };
+      q = { num: String(h.num), points: findPoints(line), text: [stripPoints(h.rest)], subs: [], pending: null, topic: "" };
+      // "שאלה 1 – פונקציות וגרפים": a short title after a dash is the question's topic
+      const tm = /^\S+\s*\S*\s*[–—-]\s*\S/.test(stripPoints(line)) ? stripPoints(h.rest).match(/^\s*[–—-]?\s*([^.?!:]{2,40}?)\s*$/) : null;
+      if (tm && !/[\d=]/.test(tm[1]) && !STRONG_SUB_RE.test(tm[1])){ q.topic = tm[1].trim(); q.text = [""]; }
       qs.push(q); sub = null;
       const hs = h.rest.match(STRONG_SUB_RE);
       if (hs && hs[1] === "א" && hs[2]){ q.text = [""]; q.points = null; newSubs(hs[1], h.rest, hs[2]); }
@@ -488,11 +491,11 @@ function toItems(qs){
         warnings.push(`בשאלה ${q.num}: סכום הסעיפים (${subSum}) שונה מהניקוד של השאלה (${q.points}).`);
       for (const s of q.subs){
         const txt = s.text.join(" ");
-        items.push({ id:nid(), q:q.num, sub:s.letter, topic:"", level:guessLevel(txt + " " + (q.subs.length === 1 ? qText : "")), max:s.points ?? share ?? null, desc:txt.trim().slice(0, 80) });
+        items.push({ id:nid(), q:q.num, sub:s.letter, topic:q.topic || "", level:guessLevel(txt + " " + (q.subs.length === 1 ? qText : "")), max:s.points ?? share ?? null, desc:txt.trim().slice(0, 80) });
       }
     } else {
       if (q.points == null) warnings.push(`לשאלה ${q.num} לא נמצא ניקוד.`);
-      items.push({ id:nid(), q:q.num, sub:"", topic:"", level:guessLevel(qText), max:q.points, desc:qText.trim().slice(0, 80) });
+      items.push({ id:nid(), q:q.num, sub:"", topic:q.topic || "", level:guessLevel(qText), max:q.points, desc:qText.trim().slice(0, 80) });
     }
   }
   // nothing had points at all → split 100 evenly
@@ -835,6 +838,7 @@ function applyParsed(res, source){
     return;
   }
   state.items = res.items;
+  if (state.items.some(i => i.topic)) state.showTopic = true;
   // keep students but drop scores for columns that no longer exist
   const ids = new Set(state.items.map(i => i.id));
   state.students.forEach(s => { for (const k in s.scores) if (!ids.has(k)) delete s.scores[k]; });
