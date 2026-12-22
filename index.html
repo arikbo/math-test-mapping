@@ -206,6 +206,15 @@ footer{padding-top:18px}
 .ovstats b{display:block;font:700 28px/1.1 Rubik,sans-serif}
 .ovstats span{font-size:14px;color:var(--muted)}
 .ovstats .good{background:#DCEFEA;color:#1b6b4f}.ovstats .warn{background:#FBE3D9;color:#9b3a22}
+.insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:4px 0 14px}
+.insights>div{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.insights h4{margin:0 0 8px;font-size:16px}
+.insrow{display:grid;grid-template-columns:minmax(0,1.1fr) 1fr 40px;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.insk{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.insbar{height:10px;background:#F3EDE4;border-radius:6px;overflow:hidden;display:block}
+.insbar i{display:block;height:100%;border-radius:6px}
+.insnotes ul{margin:0;padding-inline-start:18px;font-size:14px;line-height:1.55}.insnotes p{margin:0;font-size:14px}
+.insnotes{background:#FFF8E6!important}
 .ovpages{display:flex;gap:16px;overflow-x:auto;padding:6px 2px 12px;scroll-snap-type:x proximity}
 .ovpage{position:relative;flex:0 0 min(440px,86vw);margin:0;scroll-snap-align:start;background:#fff;border:1px solid #d8d2c8;box-shadow:0 8px 22px #2B2D4222;border-radius:6px;overflow:hidden}
 .ovpage img{display:block;width:100%}
@@ -424,11 +433,16 @@ footer{padding-top:18px}
     <button class="btn big hidden" id="myWordBtn" type="button">⬇ המבחן שלי עם טבלת ניקוד</button>
     <button class="btn danger" id="resetBtn" type="button">התחלה מחדש</button>
   </div>
-  <div class="legend hidden" id="pdfWordNote">את המבחן עצמו עם טבלת ניקוד אפשר להוריד רק כשמעלים את המבחן כקובץ Word. מ-PDF אפשר לבנות מיפוי, אבל לא לשחזר את קובץ ה-Word.</div>
+  <div class="row hidden" id="picWordRow" style="margin-top:12px">
+    <button class="btn big" id="picWordBtn" type="button">⬇ המבחן ב-Word</button>
+    <label class="inline"><input type="checkbox" id="picBW" checked> שחור-לבן (להדפסה)</label>
+    <span class="legend" style="margin:0">כל שאלה נכנסת כתמונה מהמבחן המקורי, עם כותרת "שאלה N" והניקוד שקבעתם כאן. אפשר להזיז, למחוק ולהוסיף שאלות ב-Word.</span>
+  </div>
+  <div class="legend hidden" id="pdfWordNote"></div>
   <div class="msg" id="expMsg"></div>
 </section>
 </main>
-<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-נ</span></footer>
+<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ס</span></footer>
 
 <script>
 "use strict";
@@ -931,7 +945,7 @@ async function fileToText(file, all){
   return decodeText(await file.arrayBuffer());
 }
 /* ---------- pages as pictures: PDF pages, scanned pages, photos ---------- */
-let pdfDoc = null, qShots = {}, pageCache = {}, pageMode = "", pageViews = [];
+let pdfDoc = null, qShots = {}, pageCache = {}, pageMode = "", pageViews = [], qCrops = {};
 async function imgCanvas(file){
   const url = URL.createObjectURL(file);
   try {
@@ -978,6 +992,19 @@ async function ocrRows(nPages){
   } finally { await worker.terminate(); }
   return out;
 }
+/* cut the empty paper under (and above) a question's picture */
+function trimCanvas(c){
+  const g = c.getContext("2d"), w = c.width, h = c.height, d = g.getImageData(0, 0, w, h).data;
+  const inked = y => { let n = 0; for (let x = 0; x < w; x += 3){ const i = (y * w + x) * 4; if (d[i] + d[i + 1] + d[i + 2] < 600) n++; } return n > 2; };
+  let top = 0, bot = h - 1;
+  while (top < h - 1 && !inked(top)) top += 2;
+  while (bot > top && !inked(bot)) bot -= 2;
+  top = Math.max(0, top - 10); bot = Math.min(h - 1, bot + 14);
+  if (bot - top < 30 || (top === 0 && bot === h - 1)) return c;
+  const o = document.createElement("canvas"); o.width = w; o.height = bot - top + 1;
+  o.getContext("2d").drawImage(c, 0, top, w, o.height, 0, 0, w, o.height);
+  return o;
+}
 async function pageOf(p){
   if (pageCache[p]) return pageCache[p];
   return pageCache[p] = (async () => {
@@ -989,7 +1016,7 @@ async function pageOf(p){
 }
 /* a picture of every question, and the map of where each one sits on its page */
 async function buildShots(){
-  qShots = {}; pageViews = [];
+  qShots = {}; pageViews = []; qCrops = {};
   if (!docPdfRows || !pageMode) return;
   const nums = [...new Set(state.items.map(i => String(i.q)).filter(q => /^\d+$/.test(q)))];
   if (!nums.length) return;
@@ -1013,19 +1040,26 @@ async function buildShots(){
   for (let i = 0; i < starts.length; i++){
     const a = starts[i], b = starts[i + 1];
     const pg = await pageOf(a.meta.page), c = pg.c;
-    const top = Math.max(0, yOf(a.meta, pg, 1.6));
+    const top = Math.max(0, yOf(a.meta, pg, 1.3));
     let bottom = b && b.meta.page === a.meta.page ? yOf(b.meta, pg, 1.2) : c.height * 0.96;
     bottom = Math.min(c.height, Math.max(bottom, top + 40));
     const out = document.createElement("canvas"); out.width = c.width; out.height = Math.round(bottom - top);
     out.getContext("2d").drawImage(c, 0, top, c.width, out.height, 0, 0, c.width, out.height);
-    qShots[a.q] = out.toDataURL("image/jpeg", 0.8);
+    const cut = trimCanvas(out);
+    qShots[a.q] = cut.toDataURL("image/jpeg", 0.8);
+    qCrops[a.q] = [cut];
     (boxes[a.meta.page] = boxes[a.meta.page] || []).push({ q:a.q, top: top / c.height, h: (bottom - top) / c.height });
     // a question that runs on to the next pages (until the next question starts)
     const endPage = b ? b.meta.page : lastPage;
     for (let p2 = a.meta.page + 1; p2 <= endPage; p2++){
       const pg2 = await pageOf(p2);
       const bot2 = b && b.meta.page === p2 ? yOf(b.meta, pg2, 1.2) : pg2.c.height * 0.96;
-      if (bot2 > pg2.c.height * 0.08) (boxes[p2] = boxes[p2] || []).push({ q:a.q, top:0.03, h: bot2 / pg2.c.height - 0.03, cont:true });
+      if (bot2 > pg2.c.height * 0.08){
+        (boxes[p2] = boxes[p2] || []).push({ q:a.q, top:0.03, h: bot2 / pg2.c.height - 0.03, cont:true });
+        const y0 = pg2.c.height * 0.03, o2 = document.createElement("canvas"); o2.width = pg2.c.width; o2.height = Math.round(bot2 - y0);
+        o2.getContext("2d").drawImage(pg2.c, 0, y0, o2.width, o2.height, 0, 0, o2.width, o2.height);
+        qCrops[a.q].push(trimCanvas(o2));
+      }
     }
   }
   for (let p = 1; p <= lastPage; p++){
@@ -1034,6 +1068,26 @@ async function buildShots(){
     t.getContext("2d").drawImage(pg.c, 0, 0, t.width, t.height);
     pageViews.push({ page:p, src:t.toDataURL("image/jpeg", 0.72), boxes: boxes[p] || [] });
   }
+}
+/* what the test checks: points per topic and per thinking level, with things worth a second look */
+function insightsHtml(){
+  const total = rawMax() || 1, byT = new Map(), byL = new Map();
+  state.items.forEach(it => { if (isBonus(it)) return; const m = +it.max || 0;
+    byT.set(it.topic || "בלי נושא", (byT.get(it.topic || "בלי נושא") || 0) + m);
+    byL.set(it.level || "לא סווג", (byL.get(it.level || "לא סווג") || 0) + m); });
+  const bars = (map, cols) => [...map.entries()].sort((a, b) => b[1] - a[1]).map(([k, v], i) =>
+    `<div class="insrow"><span class="insk">${esc(k)}</span><span class="insbar"><i style="width:${Math.max(2, v / total * 100).toFixed(1)}%;background:${k === "בלי נושא" || k === "לא סווג" ? "#b9b2a6" : cols[i % cols.length]}"></i></span><b>${Math.round(v / total * 100)}%</b></div>`).join("");
+  const notes = [];
+  const qs = questionGroups(), big = qs.filter(g => g.max / total > 0.3);
+  if (state.items.some(i => !i.topic)) notes.push(`ב-${state.items.filter(i => !i.topic).length} סעיפים אין נושא. בלי נושא, תוכנית ההתערבות לא תדע לאיזה דף לשייך אותם.`);
+  if (state.items.some(i => i.topicGuess)) notes.push("חלק מהנושאים הם ניחוש שלי לפי המילים בשאלה. כדאי לעבור עליהם.");
+  if (state.items.some(i => i.max == null)) notes.push("יש סעיפים בלי ניקוד.");
+  if (big.length && !isChoice()) notes.push(`שאלה ${big.map(g => g.q).join(", ")} שווה יותר מ-30% מהמבחן.`);
+  const top = [...byT.entries()].filter(([k]) => k !== "בלי נושא").sort((a, b) => b[1] - a[1])[0];
+  if (top && top[1] / total > 0.5 && byT.size > 2) notes.push(`יותר מחצי מהמבחן הוא על "${top[0]}".`);
+  for (const [lv, tg] of Object.entries(LEVEL_TARGETS)){ const v = (byL.get(lv) || 0) / total * 100; if (byL.size > 1 && !byL.has("לא סווג") && Math.abs(v - tg) > 15) notes.push(`רמת "${lv}": ${Math.round(v)}% מהמבחן (היעד ${tg}%).`); }
+  return `<div class="insights"><div><h4>מה המבחן בודק</h4>${bars(byT, QCOL)}</div><div><h4>רמות חשיבה</h4>${bars(byL, ["#2C7673", "#6C5BA7", "#B9533A", "#B8860B"])}</div>
+    <div class="insnotes"><h4>${notes.length ? "כדאי לבדוק" : "נראה טוב"}</h4>${notes.length ? "<ul>" + notes.map(n => `<li>${esc(n)}</li>`).join("") + "</ul>" : "<p>לכל הסעיפים יש ניקוד ונושא, והסכום מסתדר.</p>"}</div></div>`;
 }
 const QCOL = ["#2C7673", "#B9533A", "#6C5BA7", "#B8860B", "#2F6DB5", "#A23B72"];
 function renderOverview(){
@@ -1044,6 +1098,7 @@ function renderOverview(){
   const total = sumMax(), ok = Math.abs(total - 100) < 0.01;
   let h = `<div class="ovhead"><h3>כך קראתי את המבחן</h3><p class="legend" style="margin:0">כל שאלה מסומנת על הדף עצמו, עם הניקוד והנושא שזיהיתי. לוחצים על שאלה, ומתקנים במקום: נושא, סעיפים וניקוד.</p></div>
   <div class="ovstats"><div><b>${qs.length}</b><span>שאלות</span></div><div><b>${state.items.length}</b><span>סעיפים לניקוד</span></div><div class="${ok ? "good" : "warn"}"><b>${fmt(total)}</b><span>נקודות${ok ? " ✓" : ""}</span></div><div><b>${topics.size}</b><span>נושאים</span></div><div><b>${pageViews.length}</b><span>עמודים</span></div></div>
+  ${insightsHtml()}
   <div class="ovpages">`;
   for (const pv of pageViews){
     h += `<figure class="ovpage"><img src="${pv.src}" alt="עמוד ${pv.page} של המבחן">`;
@@ -1485,6 +1540,7 @@ async function handleTestFile(file, all){
   setMsg("#testMsg", "info", '<span class="spinner"></span> קורא את ' + esc(file.name) + "…");
   try {
     lastDocx = /\.docx$/i.test(file.name) ? { buf: await file.arrayBuffer(), name: file.name } : null;
+    $("#picWordRow").classList.add("hidden");
     pdfDoc = null; qShots = {}; docZip = null; docImgs = []; qImgs = {}; pageCache = {}; pageMode = ""; pageViews = []; renderOverview();
     $("#wiz").classList.add("hidden");
     const text = await fileToText(file, all);
@@ -1496,7 +1552,7 @@ async function handleTestFile(file, all){
     if (res.items.length) askKeepStudents();
     applyParsed(res, file.name);
     if (docZip && docImgs.length && res.items.length) buildDocxImages().then(() => { if (!$("#builder").classList.contains("hidden")) renderEditor(); }).catch(e => console.warn("docx images", e));
-    if (pageMode && res.items.length) buildShots().then(() => { renderOverview(); if (!$("#builder").classList.contains("hidden")) renderEditor(); }).catch(e => console.warn("shots", e));
+    if (pageMode && res.items.length) buildShots().then(() => { renderOverview(); $("#picWordRow").classList.toggle("hidden", !Object.keys(qCrops).length); if (!$("#builder").classList.contains("hidden")) renderEditor(); }).catch(e => console.warn("shots", e));
     const unsure = Math.abs(sumMax() - 100) > 0.01 || state.items.some(i => i.max == null) || editorFromItems().some(q => q.missing);
     if ((unsure || res.noPoints) && res.items.length && !pageMode) openEditor("fix"); else $("#builder").classList.add("hidden");
     // Word file whose score table is missing or out of date → offer the same file with an updated table
@@ -2483,6 +2539,60 @@ function topLevelSpans(xml, from, to){
   return out;
 }
 
+/* ---------- the uploaded PDF / scan as a Word test: every question is its picture, under a "שאלה N (points)" line ---------- */
+function cropBlob(c, bw){
+  const o = document.createElement("canvas"); o.width = c.width; o.height = c.height;
+  const g = o.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0);
+  if (bw){
+    const d = g.getImageData(0, 0, o.width, o.height), a = d.data;
+    for (let i = 0; i < a.length; i += 4){ let v = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; v = v > 235 ? 255 : v < 140 ? v * 0.75 : v; a[i] = a[i + 1] = a[i + 2] = v; }   // light backgrounds go white, ink goes darker
+    g.putImageData(d, 0, 0);
+  }
+  return new Promise(res => o.toBlob(res, "image/jpeg", 0.9));
+}
+async function exportPicWord(){
+  try {
+    await loadLib("jszip");
+    const res = await fetch("template.docx");
+    if (!res.ok) throw new Error("לא הצלחתי לטעון את התבנית");
+    const zip = await JSZip.loadAsync(await res.arrayBuffer());
+    const doc = await zip.file("word/document.xml").async("string");
+    let rels = await zip.file("word/_rels/document.xml.rels").async("string");
+    const bw = $("#picBW").checked, x = t => esc(t);
+    const run = (t, size, o = {}) => `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${o.b ? "<w:b/><w:bCs/>" : ""}<w:sz w:val="${size}"/><w:szCs w:val="${size}"/>${o.u ? '<w:u w:val="single"/>' : ""}${o.hl ? '<w:highlight w:val="yellow"/>' : ""}<w:rtl/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+    const para = (runs, jc = "left", o = {}) => `<w:p><w:pPr>${o.keep ? "<w:keepNext/>" : ""}<w:bidi/><w:spacing w:before="${o.before || 0}" w:after="${o.after ?? 60}"/><w:jc w:val="${jc}"/></w:pPr>${runs}</w:p>`;
+    const noB = '<w:tcBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/></w:tcBorders>';
+    const two = (r, l) => `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="9000" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="6800"/><w:gridCol w:w="2200"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="6800" w:type="dxa"/>${noB}</w:tcPr>${para(r, "left", { after:0, keep:true })}</w:tc><w:tc><w:tcPr><w:tcW w:w="2200" w:type="dxa"/>${noB}</w:tcPr>${para(l, "right", { after:0, keep:true })}</w:tc></w:tr></w:tbl>`;
+    const W_EMU = 5850000;   // 16.25 cm
+    let n = 0;
+    const pic = async (c, keep) => {
+      n++;
+      zip.file(`word/media/q${n}.jpeg`, await cropBlob(c, bw));
+      rels = rels.replace("</Relationships>", `<Relationship Id="rIdQ${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/q${n}.jpeg"/></Relationships>`);
+      const cy = Math.round(W_EMU * c.height / c.width);
+      return `<w:p><w:pPr>${keep ? "<w:keepNext/>" : ""}<w:spacing w:before="0" w:after="80"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${W_EMU}" cy="${cy}"/><wp:docPr id="${900 + n}" name="שאלה ${n}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${900 + n}" name="q${n}.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rIdQ${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${W_EMU}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+    };
+    let b = para(run("בהצלחה!", 28, { b:true }), "center", { after:60 });
+    b += para(run((state.title || "מבחן במתמטיקה").replace(/^מיפוי\s*[–-]\s*/, ""), 32, { b:true }), "center", { after:160 });
+    b += para(run("שם משפחה: _______________     שם פרטי: _______________     כיתה: ________", 22), "left", { after:200 });
+    if (isChoice()) b += para(run(`יש לענות על ${state.choice.n} שאלות.` + (state.choice.bonus ? ` כל שאלה נוספת מזכה עד ${fmt(state.choice.bonus)} נקודות בונוס.` : ""), 22, { b:true }), "left", { after:160 });
+    for (const g of questionGroups()){
+      const crops = qCrops[g.q]; if (!crops) continue;
+      const miss = g.its.some(i => i.max == null);
+      b += para(run(`שאלה ${g.q}`, 26, { b:true, u:true }) + run("    (", 24, { b:true }) + (miss ? run("___", 24, { b:true, hl:true }) : run(fmt(g.max), 24, { b:true })) + run(" נקודות)", 24, { b:true }), "left", { after:40, keep:true, before:80 });
+      if (g.its.length > 1) b += para(run(g.its.map(i => `${i.sub}: ${i.max == null ? "___" : fmt(i.max)} נק׳`).join("   ·   "), 20), "left", { after:40, keep:true });
+      for (let k = 0; k < crops.length; k++) b += await pic(crops[k], false);
+      b += para("", "left", { after:120 });
+    }
+    const start = doc.indexOf("<w:body>") + 8, sect = doc.indexOf("<w:sectPr");
+    zip.file("word/document.xml", doc.slice(0, start) + b + doc.slice(sect));
+    zip.file("word/_rels/document.xml.rels", rels);
+    Object.keys(zip.files).forEach(k => { if (zip.files[k].dir) delete zip.files[k]; });
+    const blob = await zip.generateAsync({ type:"blob", mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+    download(blob, `${fileBase().replace(/^מיפוי\s*[–-]\s*/, "")}.docx`);
+    setMsg("#expMsg", "ok", `✓ המבחן הורד ב-Word${bw ? ", בשחור-לבן" : ""}: ${n} תמונות של שאלות, עם הניקוד שקבעתם.` + lastLink);
+  } catch(e){ console.error(e); setMsg("#expMsg", "bad", "שגיאה ביצירת קובץ ה-Word: " + esc(e.message || e)); }
+}
 /* ---------- Word skeleton from the current mapping (built on template.docx: logo, בס"ד, page setup) ---------- */
 async function exportSkeleton(){
   if (!checkBeforeExport()) return;
@@ -2602,6 +2712,7 @@ $("#levelsInput").onchange = e => {
 $("#xlsxBtn").onclick = exportXlsx;
 $("#csvBtn").onclick = exportCsv;
 $("#wordBtn").onclick = exportSkeleton;
+$("#picWordBtn").onclick = exportPicWord;
 $("#myWordBtn").onclick = () => {
   if (Math.abs(sumMax() - 100) > 0.01 && !confirm(`סך הניקוד במיפוי הוא ${fmt(sumMax())} ולא 100. להוריד בכל זאת?`)) return;
   exportWithScoreTable();
