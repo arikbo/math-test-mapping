@@ -817,6 +817,14 @@ function decodeText(buf){
   catch(e){ return new TextDecoder("windows-1255").decode(buf); }
 }
 
+/* a file name → a readable title: no hidden direction marks, no extension, no "pdf_20122026_1855-xyz" tails from phone downloads */
+function cleanTitle(name){
+  let t = String(name || "").replace(/[\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/g, "");
+  t = t.replace(/(\.\.\.|…)?\.[A-Za-z0-9]{2,5}$/, "");
+  t = t.replace(/[\s_-]*(pdf|docx?|xlsx)?[\s_-]*\d{6,8}[\s_-]*\d{3,6}.*$/i, "");
+  t = t.replace(/[_]+/g, " ").replace(/\s*-{2,}\s*/g, " – ").replace(/-/g, " ").replace(/\s+/g, " ").trim();
+  return t || "מבחן";
+}
 /* ---------- step 1 handlers ---------- */
 /* a new test: students saved from an earlier draft in this browser are kept only if the teacher says so */
 function askKeepStudents(){
@@ -851,7 +859,7 @@ function applyParsed(res, source){
   if (res.warnings.length) html += "<br>" + res.warnings.map(w => "⚠ " + esc(w)).join("<br>");
   html += `<div id="fixBox">${fixSuggestions()}</div>`;
   setMsg("#testMsg", res.warnings.length || Math.abs(total - 100) > 0.01 ? "warn" : "ok", html);
-  if (!state.title && source) state.title = source.replace(/\.[^.]+$/, "");
+  if (!state.title && source) state.title = cleanTitle(source);
   render(); save();
   $("#step3").scrollIntoView({ behavior:"smooth", block:"start" });
 }
