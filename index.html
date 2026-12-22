@@ -234,7 +234,42 @@ footer{padding-top:18px}
 .ovsubs{display:flex;flex-wrap:wrap;gap:6px 12px}.ovsubs label{font-weight:700}.ovsubs input{width:64px;flex:none}
 .ovpop-f{display:flex;justify-content:flex-end}
 .brow select[data-e=nsubs]{min-width:120px}
-.ovhead{position:relative}.ovhead #ovAddBtn{float:left;margin-inline-start:12px}
+.ovhead{position:relative}.ovhead #ovAddBtn,.ovhead #ovEditBtn{float:left;margin-inline-start:10px}
+.edpaper{max-width:860px;margin:14px auto 0;background:#fff;border:1px solid #d8d2c8;box-shadow:0 10px 30px #2B2D4222;border-radius:6px;padding:26px 30px}
+.edpaper section.docx{padding:0!important;margin:0!important;width:auto!important;min-height:0!important;box-shadow:none!important;background:transparent!important;display:block!important}
+.edbody{outline:none;min-height:30px;font:16px/1.6 Arial,sans-serif;color:#111;direction:rtl}
+.edbody:focus{background:#FFFCEF}
+.edbody img{max-width:100%;height:auto;cursor:pointer}.edbody img.sel{outline:3px solid var(--brand);outline-offset:2px}
+.edbody table.edtbl{border-collapse:collapse;margin:8px auto}.edbody table.edtbl td{border:1px solid #000;padding:6px 16px;min-width:60px;text-align:center}
+.edq{border:1.5px solid var(--line);border-radius:14px;margin:14px 0;padding:0 14px 12px;background:#fff}
+.edq:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px #2C767322}
+.edbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 -14px 10px;padding:8px 12px;background:#F3EDE4;border-radius:12px 12px 0 0;font:15px Assistant,sans-serif}
+.ednum{font:700 17px Rubik,sans-serif}.edptsprint{display:none}
+.edbar input,.edbar select{border:1px solid #cfc7ba;border-radius:8px;padding:4px 8px;font:inherit;background:#fff}
+.edbar input[type=number]{width:66px;text-align:center;font-weight:800}.edbar .edtopic{width:150px}
+.edsubs{display:inline-flex;flex-wrap:wrap;gap:4px 8px;align-items:center}.edsubs input{width:56px!important}
+.edtools{margin-inline-start:auto;display:inline-flex;flex-wrap:wrap;gap:4px}
+.edtools button,.edimgbar button{border:1px solid #cfc7ba;background:#fff;border-radius:8px;padding:4px 9px;font:14px Assistant,sans-serif;cursor:pointer}
+.edtools button:hover,.edimgbar button:hover{background:var(--brand-soft)}
+.edimgbar{position:absolute;z-index:8;background:#2B2D42;padding:5px;border-radius:10px;display:flex;gap:4px}
+.edhead{border-bottom:1px dashed var(--line);margin-bottom:8px;padding-bottom:6px}
+.drawdlg{border:0;border-radius:18px;padding:18px;max-width:min(560px,94vw);box-shadow:0 14px 50px #0007}
+.drawdlg::backdrop{background:#0006}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.dgrid .wide{grid-column:1/-1}
+.dgrid input[type=number],.dgrid input:not([type]),.drawdlg select{border:1px solid #cfc7ba;border-radius:8px;padding:4px 8px;font:inherit;width:90px}
+.dprev{border:1px dashed #cfc7ba;border-radius:10px;padding:10px;text-align:center;margin:8px 0;max-height:300px;overflow:auto}.dprev svg{max-width:100%;height:auto}
+@media print{
+  body.print-ed>*{display:none!important}
+  body.print-ed main{display:block!important;padding:0;max-width:none}body.print-ed main>*{display:none!important}
+  body.print-ed #testEd{display:block!important;border:0;box-shadow:none;padding:0;margin:0}
+  body.print-ed #testEd>*{display:none!important}body.print-ed #edPaper{display:block!important;border:0;box-shadow:none;max-width:none;margin:0;padding:0}
+  body.print-ed .edq{border:0;padding:0;margin:0 0 18px;break-inside:avoid}
+  body.print-ed .edbar{background:none;margin:0 0 4px;padding:0}
+  body.print-ed .edbar>*:not(.ednum):not(.edptsprint){display:none!important}
+  body.print-ed .ednum{text-decoration:underline}body.print-ed .edptsprint{display:inline!important;font-weight:700;margin-inline-start:14px}
+  body.print-ed #edAdd{display:none}
+  body.print-bw #edPaper{filter:grayscale(1) contrast(1.15)}
+}
 .overview.adding .ovpage{cursor:crosshair;outline:3px dashed var(--brand);outline-offset:2px}
 .overview.adding .ovbox{pointer-events:none}
 .ovpop-f{gap:8px;flex-wrap:wrap}
@@ -383,6 +418,37 @@ footer{padding-top:18px}
   </div>
 </section>
 
+<section class="step hidden" id="testEd" style="position:relative">
+  <div class="wiz-head"><h2 style="margin:0">✏️ עורך המבחן</h2><button class="btn" id="edClose" type="button">סגירה</button></div>
+  <p class="sub">כל שאלה היא בלוק. כותבים ומתקנים ישר בתוך השאלה, מזיזים, מפצלים ומאחדים, מוסיפים תמונה או שרטוט. הניקוד והנושאים כאן הם אלה שייכנסו למיפוי.</p>
+  <div id="edTotal" class="btotal" style="position:sticky;top:6px;bottom:auto;z-index:7"></div>
+  <div id="edImgBar" class="edimgbar hidden"><button type="button" data-ia="minus">− הקטנה</button><button type="button" data-ia="plus">＋ הגדלה</button><button type="button" data-ia="del">🗑 מחיקה</button></div>
+  <div id="edPaper" class="edpaper"></div>
+  <input type="file" id="edFile" accept="image/*" hidden>
+  <div class="row" style="margin-top:14px;align-items:center">
+    <button class="btn primary big" id="edWord" type="button">⬇ Word לעריכה</button>
+    <button class="btn big" id="edPdf" type="button">🖨 PDF להדפסה</button>
+    <button class="btn big" id="edMoedB" type="button">⬇ שלד למועד ב׳</button>
+    <label class="inline"><input type="checkbox" id="edBW" checked> שחור-לבן</label>
+  </div>
+  <div class="msg" id="edMsg"></div>
+  <dialog id="drawDlg" class="drawdlg">
+    <h3 style="margin:0 0 8px">שרטוט חדש</h3>
+    <label>מה מציירים? <select id="dKind"><option value="axes">מערכת צירים</option><option value="tri">משולש</option><option value="table">טבלה</option></select></label>
+    <div data-dk="axes" class="dgrid">
+      <label>x מ- <input type="number" id="dX0" value="-5"></label><label>עד <input type="number" id="dX1" value="5"></label>
+      <label>y מ- <input type="number" id="dY0" value="-5"></label><label>עד <input type="number" id="dY1" value="5"></label>
+      <label><input type="checkbox" id="dGrid" checked> רשת</label><label><input type="checkbox" id="dNums" checked> מספרים</label>
+      <label>ישר: שיפוע <input type="number" id="dM" step="0.5" placeholder="—"></label><label>חותך את y ב- <input type="number" id="dB" step="0.5" placeholder="—"></label>
+      <label class="wide">נקודות <input id="dPts" dir="ltr" placeholder="(2,3) (-1,4)"></label>
+    </div>
+    <div data-dk="tri" class="dgrid hidden"><label>סוג <select id="dTri"><option value="any">כללי</option><option value="right">ישר-זווית</option><option value="iso">שווה-שוקיים</option></select></label><label>אותיות <input id="dLab" dir="ltr" value="ABC" maxlength="3"></label></div>
+    <div data-dk="table" class="dgrid hidden"><label>שורות <input type="number" id="dRows" min="1" max="12" value="3"></label><label>עמודות <input type="number" id="dCols" min="1" max="8" value="3"></label></div>
+    <div id="dPrev" class="dprev"></div>
+    <div class="row"><button class="btn primary" id="dOk" type="button">הוספה לשאלה</button><button class="btn" id="dCancel" type="button">ביטול</button></div>
+  </dialog>
+</section>
+
 <!-- STEP 2 -->
 <section class="step" id="step2">
   <h2><span class="num">2</span> רשימת תלמידים <span style="font-weight:400;color:var(--muted);font-size:16px">(לא חובה)</span></h2>
@@ -455,7 +521,7 @@ footer{padding-top:18px}
   <div class="msg" id="expMsg"></div>
 </section>
 </main>
-<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-פ</span></footer>
+<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-צ</span></footer>
 
 <script>
 "use strict";
@@ -1059,6 +1125,23 @@ async function buildDocxPages(buf){
     boxes[a.p.si].push({ q:a.q, top, h: (b && b.p.si === a.p.si ? yIn(b.p) - 0.004 : 0.975) - top });
     for (let s2 = a.p.si + 1; s2 <= endS; s2++){ const bot = b && b.p.si === s2 ? yIn(b.p) - 0.004 : 0.975; if (bot > 0.07) boxes[s2].push({ q:a.q, top:0.02, h:bot - 0.02, cont:true }); }
   });
+  // the same test as editable blocks: everything before question 1 is the head, then a block per question
+  try {
+    const flow = secs.flatMap(sec => { const a = sec.querySelector("article"); return [...(a || sec).children].filter(x => !/^(HEADER|FOOTER)$/.test(x.tagName)); });
+    const topOf = el => { let n = el; while (n && !flow.includes(n)) n = n.parentElement; return flow.indexOf(n); };
+    const idx = starts.map(st => topOf(st.p.el));
+    if (starts.length && idx.every(v => v >= 0)){
+      const ser = arr => arr.map(x => x.outerHTML).join("");
+      docBlocks = { head: ser(flow.slice(0, idx[0])), qs:{} };
+      starts.forEach((st, i) => {
+        const els = flow.slice(idx[i], i + 1 < idx.length ? Math.max(idx[i + 1], idx[i] + 1) : flow.length);
+        // the "שאלה N (x נקודות)" line is rebuilt by the editor, so it is dropped from the block when it holds nothing else
+        const t0 = els[0] ? norm(els[0].textContent) : "";
+        if (els.length > 1 && els[0].tagName === "P" && Q_RE.test(t0) && t0.replace(Q_RE, "").replace(/[\d().:–\-\s]|נקודות|נק'?/g, "").length < 3) els.shift();
+        docBlocks.qs[st.q] = ser(els);
+      });
+    }
+  } catch(e){ console.warn("docx blocks", e); }
   const css = host.querySelector("#docxStyles").innerHTML;
   let keep = $("#docxKeep"); if (!keep){ keep = document.createElement("div"); keep.id = "docxKeep"; document.head.appendChild(keep); }
   keep.innerHTML = css;                                   // the document's own styles stay for the pages shown in the overview
@@ -1148,7 +1231,7 @@ function renderOverview(){
   const topics = new Set(state.items.map(i => i.topic).filter(Boolean));
   const total = sumMax(), ok = Math.abs(total - 100) < 0.01;
   let nBox = 0;
-  let h = `<div class="ovhead"><button type="button" class="btn${ovAdd ? " primary" : ""}" id="ovAddBtn">${ovAdd ? "לחצו על הדף, במקום שבו השאלה מתחילה" : "＋ חסרה שאלה? מסמנים אותה על הדף"}</button><h3>כך קראתי את המבחן</h3><p class="legend" style="margin:0">כל שאלה מסומנת על הדף עצמו, עם הניקוד והנושא שזיהיתי. לוחצים על שאלה, ומתקנים במקום: נושא, סעיפים וניקוד.</p></div>
+  let h = `<div class="ovhead"><button type="button" class="btn primary" id="ovEditBtn">✏️ עריכת המבחן</button><button type="button" class="btn${ovAdd ? " primary" : ""}" id="ovAddBtn">${ovAdd ? "לחצו על הדף, במקום שבו השאלה מתחילה" : "＋ חסרה שאלה? מסמנים אותה על הדף"}</button><h3>כך קראתי את המבחן</h3><p class="legend" style="margin:0">כל שאלה מסומנת על הדף עצמו, עם הניקוד והנושא שזיהיתי. לוחצים על שאלה, ומתקנים במקום: נושא, סעיפים וניקוד.</p></div>
   <div class="ovstats"><div><b>${qs.length}</b><span>שאלות</span></div><div><b>${state.items.length}</b><span>סעיפים לניקוד</span></div><div class="${ok ? "good" : "warn"}"><b>${fmt(total)}</b><span>נקודות${ok ? " ✓" : ""}</span></div><div><b>${topics.size}</b><span>נושאים</span></div><div><b>${pageViews.length}</b><span>עמודים</span></div></div>
   ${insightsHtml()}
   <div class="ovpages">`;
@@ -1609,7 +1692,7 @@ async function handleTestFile(file, all){
     $("#picWordRow").classList.add("hidden");
     pdfDoc = null; qShots = {}; docZip = null; docImgs = []; qImgs = {}; pageCache = {}; pageMode = ""; pageViews = []; renderOverview();
     $("#wiz").classList.add("hidden");
-    ovFresh = true; ovAdd = false; ovOpen = null;
+    ovFresh = true; ovAdd = false; ovOpen = null; docBlocks = null; ED = null; $("#testEd").classList.add("hidden");
     const text = await fileToText(file, all);
     prog("מזהה שאלות, סעיפים, ניקוד ונושאים…");
     $("#testText").value = text.trim();
@@ -2545,6 +2628,7 @@ function ovShowPop(){
   document.querySelectorAll(".ovbox").forEach(b => b.classList.toggle("sel", b.dataset.ovq === ovOpen));
 }
 $("#overview").addEventListener("click", e => {
+  if (e.target.closest("#ovEditBtn")){ openTestEditor(); return; }
   if (e.target.closest("#ovAddBtn")){ ovAdd = !ovAdd; ovOpen = null; renderOverview(); return; }
   if (ovAdd){
     const fig = e.target.closest(".ovpage"); if (!fig) return;
@@ -3068,6 +3152,291 @@ $("#wGo").onclick = async () => {
     setMsg("#wMsg", miss ? "warn" : "ok", `✓ המבחן הורד ב-Word, והמיפוי נבנה לפי אותו מבנה (${state.items.length} עמודות ניקוד).` + (miss ? ` ב-${miss} סעיפים עוד אין ניקוד: כשתחליטו, עדכנו אותו גם כאן בטבלה למטה.` : "") + " אחרי שהמורה ממלא את השאלות, אין צורך להעלות את המבחן שוב." + lastLink);
   } catch(e){ console.error(e); setMsg("#wMsg", "bad", "שגיאה ביצירת קובץ ה-Word: " + esc(e.message || e)); }
 };
+
+/* =========================================================
+   THE TEST EDITOR – the test as blocks: every question is edited right on the screen (text, pictures, points, topic),
+   split / merged / moved, new drawings are made here, and it goes out as Word, as a print-ready PDF, and as a מועד ב' frame.
+   ========================================================= */
+let ED = null, docBlocks = null;   // { head:html, qs:[{ html, items:[mapping items] }] }
+/* the "שאלה N (x נקודות)" line of the original is rebuilt by the editor (so numbers follow the order): drop it from the block */
+function edStripHeader(html){
+  const d = document.createElement("div"); d.innerHTML = html;
+  const short = el => { const t = unreverse(normalize(el.textContent || "").replace(/\s+/g, " ").trim()); return Q_RE.test(t) && t.replace(Q_RE, "").replace(/[\d().:–\-\s]|נקודות|נק'?/g, "").length < 3; };
+  // the first line that says anything: a paragraph, or a row of a (possibly nested) layout table
+  const first = [...d.querySelectorAll("p,tr")].find(el => el.textContent.trim() && !(el.tagName === "TR" && el.querySelector("tr")));
+  if (!first || !short(first) || d.textContent.trim() === first.textContent.trim() && !d.querySelector("img")) return html;
+  const tb = first.tagName === "TR" ? first.closest("table") : null;
+  if (tb && tb.rows.length === 1) tb.remove(); else first.remove();
+  return d.innerHTML;
+}
+function mathText(n){
+  if (n.nodeType === 3) return n.nodeValue.trim();
+  const k = [...n.childNodes].map(mathText), t = (n.tagName || "").toLowerCase();
+  if (t === "mfrac") return `${k[0].length > 1 ? "(" + k[0] + ")" : k[0]}/${k[1].length > 1 ? "(" + k[1] + ")" : k[1]}`;
+  if (t === "msup") return `${k[0]}^${k[1]}`;
+  if (t === "msub") return `${k[0]}_${k[1]}`;
+  if (t === "msqrt") return `√(${k.join("")})`;
+  return k.join("");
+}
+function edFromState(){
+  const groups = questionGroups(), src = docBlocks || {};
+  const qs = groups.map(g => {
+    let html = src.qs && src.qs[g.q]; if (html != null) html = edStripHeader(html);
+    if (html == null && qCrops[g.q]) html = qCrops[g.q].map(c => `<p><img src="${c.toDataURL("image/jpeg", 0.85)}" style="width:100%"></p>`).join("");
+    if (html == null) html = g.its.map(it => `<p>${it.sub ? `<b>${esc(it.sub)}.</b> ` : ""}${esc(it.full || it.desc || "")}</p>`).join("") || "<p><br></p>";
+    return { html, items: g.its.map(it => ({ ...it })) };
+  });
+  return { head: src.head || "", qs };
+}
+function edSync(){
+  // the blocks are the truth: questions are numbered by their order, and the mapping follows
+  const items = [];
+  ED.qs.forEach((b, i) => { if (!b.items.length) b.items = [{ id:nid(), sub:"", topic:"", level:"", max:null, desc:"" }]; b.items.forEach(it => { it.q = String(i + 1); items.push(it); }); });
+  const bonus = state.items.filter(isBonus);
+  state.items = items.concat(bonus.filter(x => !items.includes(x)));
+  const ids = new Set(state.items.map(i => i.id));
+  state.students.forEach(s => Object.keys(s.scores).forEach(k => { if (!ids.has(k)) delete s.scores[k]; }));
+  pageViews = []; qShots = {};            // the page picture no longer matches after a structural edit
+  render(); save();
+}
+function edPts(b){ return b.items.some(i => i.max == null) ? null : b.items.reduce((a, i) => a + (+i.max || 0), 0); }
+function edRender(){
+  const el = $("#edPaper"); if (!ED) return;
+  let h = `<div class="edhead"><section class="docx edbody" contenteditable="true" data-head="1">${ED.head || "<p><br></p>"}</section></div>`;
+  ED.qs.forEach((b, i) => {
+    const p = edPts(b), one = b.items.length === 1;
+    h += `<div class="edq" data-i="${i}">
+      <div class="edbar" contenteditable="false">
+        <b class="ednum">שאלה ${i + 1}</b><span class="edptsprint">(${p == null ? "___" : fmt(p)} נקודות)</span>
+        <input class="edtopic" list="wTopics" data-ef="topic" value="${esc(b.items[0].topic || "")}" placeholder="נושא">
+        ${one ? `<label>נק׳ <input type="number" min="0" step="0.5" data-ef="pts" value="${b.items[0].max ?? ""}"></label>` : `<span class="edsubs">${b.items.map((it, k) => `<label>${esc(it.sub || HEB_LETTERS[k])} <input type="number" min="0" step="0.5" data-ef="sp" data-k="${k}" value="${it.max ?? ""}"></label>`).join("")}<b>= ${p == null ? "___" : fmt(p)}</b></span>`}
+        <select data-ef="nsubs" title="מספר הסעיפים">${[1,2,3,4,5,6,7,8].map(n => `<option value="${n}"${n === b.items.length ? " selected" : ""}>${n === 1 ? "בלי סעיפים" : n + " סעיפים"}</option>`).join("")}</select>
+        <span class="edtools">
+          <button type="button" data-ea="up" title="להעלות">▲</button><button type="button" data-ea="down" title="להוריד">▼</button>
+          <button type="button" data-ea="split" title="מציבים את הסמן בתוך השאלה, במקום שבו השאלה הבאה מתחילה">✂ פיצול כאן</button>
+          ${i ? '<button type="button" data-ea="merge" title="לצרף לשאלה שמעל">⤴ איחוד עם הקודמת</button>' : ""}
+          <button type="button" data-ea="img">🖼 תמונה</button><button type="button" data-ea="draw">📐 שרטוט</button>
+          <button type="button" data-ea="del" title="מחיקת השאלה">🗑</button>
+        </span>
+      </div>
+      <section class="docx edbody" contenteditable="true">${b.html}</section>
+    </div>`;
+  });
+  h += `<button type="button" class="btn" id="edAdd">＋ שאלה חדשה</button>`;
+  el.innerHTML = h;
+  edTotal();
+}
+function edTotal(){
+  const t = sumMax(), ok = Math.abs(t - 100) < 0.01 && !state.items.some(i => i.max == null);
+  $("#edTotal").className = "btotal " + (ok ? "ok" : "bad");
+  $("#edTotal").innerHTML = `${ED.qs.length} שאלות · סך הכול <b>${fmt(t)}</b> מתוך 100 ${ok ? "✓" : ""}`;
+}
+function edSave(){ if (!ED) return; document.querySelectorAll("#edPaper .edq").forEach(q => { ED.qs[+q.dataset.i].html = q.querySelector(".edbody").innerHTML; }); const hd = document.querySelector("#edPaper [data-head]"); if (hd) ED.head = hd.innerHTML; }
+function openTestEditor(){
+  if (!state.items.length){ alert("קודם מעלים מבחן, או בונים מבחן חדש."); return; }
+  ED = edFromState();
+  if (!$("#wTopics").children.length) $("#wTopics").innerHTML = WTOPICS.map(t => `<option value="${esc(t)}">`).join("");
+  $("#testEd").classList.remove("hidden"); edRender();
+  $("#testEd").scrollIntoView({ behavior:"smooth", block:"start" });
+}
+let edImgSel = null;
+function edSelectImg(img){
+  document.querySelectorAll("#edPaper img.sel").forEach(x => x.classList.remove("sel"));
+  edImgSel = img; const tb = $("#edImgBar");
+  if (!img){ tb.classList.add("hidden"); return; }
+  img.classList.add("sel");
+  const r = img.getBoundingClientRect(), pr = $("#testEd").getBoundingClientRect();
+  tb.style.top = (r.top - pr.top - 44) + "px"; tb.style.left = (r.left - pr.left) + "px"; tb.classList.remove("hidden");
+}
+function edInsert(block, html){
+  const body = block.querySelector(".edbody"), sel = getSelection();
+  if (sel.rangeCount && body.contains(sel.anchorNode)){ const r = sel.getRangeAt(0); r.collapse(false); const t = document.createElement("template"); t.innerHTML = html; r.insertNode(t.content); }
+  else body.insertAdjacentHTML("beforeend", html);
+  edSave();
+}
+$("#testEd").addEventListener("click", e => {
+  const t = e.target;
+  if (t.tagName === "IMG" && t.closest(".edbody")){ edSelectImg(t); return; }
+  if (!t.closest("#edImgBar")) edSelectImg(null);
+  if (t.id === "edAdd"){ edSave(); ED.qs.push({ html:"<p>[כאן כותבים את השאלה]</p>", items:[] }); edSync(); edRender(); return; }
+  const a = t.closest("[data-ea]"); if (!a) return;
+  const blk = a.closest(".edq"), i = +blk.dataset.i, act = a.dataset.ea; edSave();
+  if (act === "up" && i > 0) [ED.qs[i - 1], ED.qs[i]] = [ED.qs[i], ED.qs[i - 1]];
+  else if (act === "down" && i < ED.qs.length - 1) [ED.qs[i + 1], ED.qs[i]] = [ED.qs[i], ED.qs[i + 1]];
+  else if (act === "del"){ if (!confirm(`למחוק את שאלה ${i + 1}?`)) return; ED.qs.splice(i, 1); }
+  else if (act === "merge"){ ED.qs[i - 1].html += ED.qs[i].html; ED.qs[i - 1].items.push(...ED.qs[i].items.map((it, k) => ({ ...it }))); const its = ED.qs[i - 1].items; its.forEach((it, k) => it.sub = its.length > 1 ? HEB_LETTERS[k] : ""); ED.qs.splice(i, 1); }
+  else if (act === "split"){
+    const body = blk.querySelector(".edbody"), sel = getSelection();
+    let n = sel.rangeCount && body.contains(sel.anchorNode) ? sel.anchorNode : null;
+    while (n && n.parentNode !== body) n = n.parentNode;
+    if (!n || n === body.firstElementChild){ alert("מציבים את הסמן בתוך השאלה, בשורה שבה השאלה הבאה מתחילה, ואז לוחצים על פיצול."); return; }
+    const tmp = document.createElement("div"); while (n){ const nx = n.nextSibling; tmp.appendChild(n); n = nx; }
+    ED.qs[i].html = body.innerHTML;
+    ED.qs.splice(i + 1, 0, { html: tmp.innerHTML, items:[{ id:nid(), sub:"", topic:ED.qs[i].items[0].topic || "", level:"", max:null, desc:"" }] });
+  }
+  else if (act === "img"){ $("#edFile").dataset.i = i; $("#edFile").click(); return; }
+  else if (act === "draw"){ openDraw(i); return; }
+  else return;
+  edSync(); edRender();
+});
+$("#testEd").addEventListener("change", e => {
+  const el = e.target, f = el.dataset.ef; if (!f) return;
+  const blk = el.closest(".edq"), b = ED.qs[+blk.dataset.i]; edSave();
+  if (f === "topic") b.items.forEach(it => { it.topic = el.value.trim(); it.topicGuess = false; });
+  else if (f === "pts") b.items[0].max = el.value === "" ? null : +el.value;
+  else if (f === "sp") b.items[+el.dataset.k].max = el.value === "" ? null : +el.value;
+  else if (f === "nsubs"){
+    const n = +el.value, tot = edPts(b), base = b.items[0];
+    b.items = Array.from({ length:n }, (_, k) => b.items[k] || { id:nid(), topic:base.topic, level:base.level, desc:"" });
+    b.items.forEach((it, k) => { it.sub = n > 1 ? HEB_LETTERS[k] : ""; if (tot != null){ const e2 = Math.floor(tot / n * 100) / 100; it.max = k < n - 1 ? e2 : Math.round((tot - e2 * (n - 1)) * 100) / 100; } });
+  }
+  edSync(); if (f === "nsubs") edRender(); else { edTotal(); const sm = blk.querySelector(".edsubs b"); if (sm){ const p = edPts(b); sm.textContent = "= " + (p == null ? "___" : fmt(p)); } }
+});
+$("#edFile").onchange = e => {
+  const f = e.target.files[0], i = +e.target.dataset.i; e.target.value = ""; if (!f) return;
+  const rd = new FileReader(); rd.onload = () => edInsert(document.querySelectorAll("#edPaper .edq")[i], `<p style="text-align:center"><img src="${rd.result}" style="width:55%"></p>`); rd.readAsDataURL(f);
+};
+$("#edImgBar").addEventListener("click", e => {
+  const a = e.target.closest("[data-ia]"); if (!a || !edImgSel) return;
+  const img = edImgSel, par = img.parentElement.getBoundingClientRect().width || 600;
+  let w = img.getBoundingClientRect().width / par * 100;
+  if (a.dataset.ia === "minus") w = Math.max(10, w - 10); else if (a.dataset.ia === "plus") w = Math.min(100, w + 10);
+  else if (a.dataset.ia === "del"){ img.remove(); edSelectImg(null); edSave(); return; }
+  img.style.width = w.toFixed(0) + "%"; img.style.height = "auto"; img.removeAttribute("width"); img.removeAttribute("height"); edSave(); edSelectImg(img);
+});
+/* ---------- drawings made here: axes (with a line and points), triangles, a table ---------- */
+let drawFor = 0;
+function drawSvg(){
+  const kind = $("#dKind").value, n = id => parseFloat($(id).value), W = 440;
+  if (kind === "axes"){
+    const x0 = Math.min(n("#dX0"), -1), x1 = Math.max(n("#dX1"), 1), y0 = Math.min(n("#dY0"), -1), y1 = Math.max(n("#dY1"), 1);
+    const u = Math.min((W - 40) / (x1 - x0), 34), H = u * (y1 - y0) + 40, X = x => 20 + (x - x0) * u, Y = y => 20 + (y1 - y) * u;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${20 + (x1 - x0) * u + 20}" height="${H}" font-family="Arial" font-size="11"><rect width="100%" height="100%" fill="#fff"/>`;
+    if ($("#dGrid").checked){ for (let x = Math.ceil(x0); x <= x1; x++) s += `<line x1="${X(x)}" y1="${Y(y0)}" x2="${X(x)}" y2="${Y(y1)}" stroke="#c8c8c8" stroke-width=".7"/>`; for (let y = Math.ceil(y0); y <= y1; y++) s += `<line x1="${X(x0)}" y1="${Y(y)}" x2="${X(x1)}" y2="${Y(y)}" stroke="#c8c8c8" stroke-width=".7"/>`; }
+    s += `<line x1="${X(x0)}" y1="${Y(0)}" x2="${X(x1) + 10}" y2="${Y(0)}" stroke="#000" stroke-width="1.6"/><line x1="${X(0)}" y1="${Y(y0)}" x2="${X(0)}" y2="${Y(y1) - 10}" stroke="#000" stroke-width="1.6"/>`;
+    s += `<path d="M${X(x1) + 10} ${Y(0)}l-7 -4v8z M${X(0)} ${Y(y1) - 10}l-4 7h8z"/><text x="${X(x1) + 4}" y="${Y(0) + 16}" font-style="italic" font-size="13">x</text><text x="${X(0) + 8}" y="${Y(y1) - 2}" font-style="italic" font-size="13">y</text>`;
+    if ($("#dNums").checked){ for (let x = Math.ceil(x0); x <= x1; x++) if (x) s += `<text x="${X(x)}" y="${Y(0) + 13}" text-anchor="middle">${x}</text>`; for (let y = Math.ceil(y0); y <= y1; y++) if (y) s += `<text x="${X(0) - 5}" y="${Y(y) + 4}" text-anchor="end">${y}</text>`; }
+    const m = n("#dM"), b = n("#dB");
+    if (!isNaN(m) && !isNaN(b)){
+      // the line y = mx + b, clipped to the window
+      const pts = []; [[x0, m * x0 + b], [x1, m * x1 + b]].forEach(([x, y]) => { if (y >= y0 && y <= y1) pts.push([x, y]); });
+      if (m) [[(y0 - b) / m, y0], [(y1 - b) / m, y1]].forEach(([x, y]) => { if (x > x0 && x < x1) pts.push([x, y]); });
+      if (pts.length >= 2) s += `<line x1="${X(pts[0][0])}" y1="${Y(pts[0][1])}" x2="${X(pts[1][0])}" y2="${Y(pts[1][1])}" stroke="#000" stroke-width="2"/>`;
+    }
+    ($("#dPts").value.match(/\(?\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*\)?/g) || []).forEach((p, k) => { const [x, y] = p.replace(/[()\s]/g, "").split(",").map(Number); s += `<circle cx="${X(x)}" cy="${Y(y)}" r="3.6"/><text x="${X(x) + 7}" y="${Y(y) - 6}" font-size="13" font-weight="bold">${"ABCDEFGH"[k] || ""}</text>`; });
+    return s + "</svg>";
+  }
+  if (kind === "tri"){
+    const t = $("#dTri").value, L = ($("#dLab").value || "ABC").toUpperCase().padEnd(3, " ");
+    const P = t === "right" ? [[60, 230], [340, 230], [60, 60]] : t === "iso" ? [[60, 230], [340, 230], [200, 40]] : [[50, 230], [350, 230], [250, 50]];
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="270" font-family="Arial" font-size="17" font-weight="bold"><rect width="100%" height="100%" fill="#fff"/><polygon points="${P.map(p => p.join(",")).join(" ")}" fill="none" stroke="#000" stroke-width="2"/>`;
+    if (t === "right") s += `<path d="M60 212h18v18" fill="none" stroke="#000" stroke-width="1.5"/>`;
+    if (t === "iso") s += `<path d="M124 130l12 8M264 138l12 -8" stroke="#000" stroke-width="2"/>`;
+    s += `<text x="${P[0][0] - 20}" y="${P[0][1] + 18}">${L[0]}</text><text x="${P[1][0] + 8}" y="${P[1][1] + 18}">${L[1]}</text><text x="${P[2][0] - 6}" y="${P[2][1] - 10}">${L[2]}</text>`;
+    return s + "</svg>";
+  }
+  return "";
+}
+function drawPreview(){
+  const k = $("#dKind").value;
+  document.querySelectorAll("#drawDlg [data-dk]").forEach(x => x.classList.toggle("hidden", x.dataset.dk !== k));
+  $("#dPrev").innerHTML = k === "table" ? `<table class="edtbl">${Array.from({ length:+$("#dRows").value || 2 }, (_, r) => "<tr>" + Array.from({ length:+$("#dCols").value || 2 }, () => `<td>${r ? "&nbsp;" : "כותרת"}</td>`).join("") + "</tr>").join("")}</table>` : drawSvg();
+}
+function openDraw(i){ drawFor = i; drawPreview(); $("#drawDlg").showModal(); }
+$("#drawDlg").addEventListener("input", drawPreview);
+$("#dCancel").onclick = () => $("#drawDlg").close();
+$("#dOk").onclick = async () => {
+  const blk = document.querySelectorAll("#edPaper .edq")[drawFor];
+  if ($("#dKind").value === "table"){ edInsert(blk, $("#dPrev").innerHTML + "<p><br></p>"); $("#drawDlg").close(); return; }
+  const svg = drawSvg(), im = new Image();
+  await new Promise(r => { im.onload = r; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+  const c = document.createElement("canvas"); c.width = im.width * 2; c.height = im.height * 2; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+  edInsert(blk, `<p style="text-align:center"><img src="${c.toDataURL("image/png")}" style="width:${Math.round(im.width / 7.6)}%"></p>`);
+  $("#drawDlg").close();
+};
+/* ---------- going out: Word (rebuilt from the blocks), print / PDF, a מועד ב' frame ---------- */
+async function edToDocx(){
+  edSave(); await loadLib("jszip");
+  const res = await fetch("template.docx"); if (!res.ok) throw new Error("לא הצלחתי לטעון את התבנית");
+  const zip = await JSZip.loadAsync(await res.arrayBuffer());
+  const doc = await zip.file("word/document.xml").async("string");
+  let rels = await zip.file("word/_rels/document.xml.rels").async("string"), nImg = 0;
+  const bw = $("#edBW").checked, MAXW = 5850000;
+  const rPr = st => `<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${st.b ? "<w:b/><w:bCs/>" : ""}${st.i ? "<w:i/><w:iCs/>" : ""}${st.u ? '<w:u w:val="single"/>' : ""}<w:sz w:val="${st.sz}"/><w:szCs w:val="${st.sz}"/>${st.sup ? '<w:vertAlign w:val="superscript"/>' : ""}${st.sub ? '<w:vertAlign w:val="subscript"/>' : ""}${st.rtl ? "<w:rtl/>" : ""}</w:rPr>`;
+  const run = (t, st) => t ? `<w:r>${rPr({ ...st, rtl: /[א-ת]/.test(t) })}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>` : "";
+  const para = (inner, o = {}) => `<w:p><w:pPr>${o.keep ? "<w:keepNext/>" : ""}${o.rtl === false ? "" : "<w:bidi/>"}<w:spacing w:before="${o.before || 0}" w:after="${o.after ?? 80}"/><w:jc w:val="${o.jc || "left"}"/></w:pPr>${inner}</w:p>`;
+  async function pic(img, wPx){
+    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; if (!c.width) return "";
+    c.getContext("2d").drawImage(img, 0, 0);
+    const blob = await cropBlob(c, bw); nImg++;
+    zip.file(`word/media/e${nImg}.jpeg`, blob);
+    rels = rels.replace("</Relationships>", `<Relationship Id="rIdE${nImg}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/e${nImg}.jpeg"/></Relationships>`);
+    const cx = Math.min(MAXW, Math.round(wPx * 9525 * 0.78)), cy = Math.round(cx * c.height / c.width);
+    return `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${700 + nImg}" name="pic${nImg}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${700 + nImg}" name="e${nImg}.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rIdE${nImg}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  }
+  const BLOCK = /^(P|DIV|H[1-6]|LI|TABLE|UL|OL|SECTION|ARTICLE|BLOCKQUOTE)$/;
+  async function inline(node, st){
+    if (node.nodeType === 3) return run(node.nodeValue.replace(/\s+/g, " "), st);
+    if (node.nodeType !== 1) return "";
+    if (node.tagName === "IMG") return await pic(node, node.getBoundingClientRect().width || 300);
+    if (node.tagName === "BR") return "<w:r><w:br/></w:r>";
+    if (node.tagName.toLowerCase() === "math") return run(" " + mathText(node) + " ", { ...st, rtl:false });
+    const cs = getComputedStyle(node), s2 = { ...st, b: +cs.fontWeight >= 600, i: cs.fontStyle === "italic", u: /underline/.test(cs.textDecorationLine) || st.u, sz: Math.max(16, Math.min(56, Math.round(parseFloat(cs.fontSize) * 1.5))), sup: node.tagName === "SUP" || cs.verticalAlign === "super", sub: node.tagName === "SUB" || cs.verticalAlign === "sub" };
+    let o = ""; for (const ch of node.childNodes) o += await inline(ch, s2); return o;
+  }
+  async function block(node){
+    if (node.nodeType === 3) return node.nodeValue.trim() ? para(run(node.nodeValue.trim(), { sz:24 })) : "";
+    if (node.nodeType !== 1) return "";
+    if (node.tagName === "TABLE"){
+      const rows = [...node.rows]; if (!rows.length) return "";
+      const cols = Math.max(...rows.map(r => [...r.cells].reduce((a, c) => a + (c.colSpan || 1), 0))), cw = Math.floor(9000 / cols);
+      const bd = '<w:tcBorders><w:top w:val="single" w:sz="6" w:color="000000"/><w:left w:val="single" w:sz="6" w:color="000000"/><w:bottom w:val="single" w:sz="6" w:color="000000"/><w:right w:val="single" w:sz="6" w:color="000000"/></w:tcBorders>';
+      const bdOf = c => { const cs = getComputedStyle(c), side = (n, k) => cs[`border${k}Style`] !== "none" && parseFloat(cs[`border${k}Width`]) > 0 && !/255, 255, 255|rgba\(.*, 0\)$/.test(cs[`border${k}Color`]) ? `<w:${n} w:val="single" w:sz="6" w:color="000000"/>` : `<w:${n} w:val="nil"/>`; return `<w:tcBorders>${side("top", "Top")}${side("left", "Left")}${side("bottom", "Bottom")}${side("right", "Right")}</w:tcBorders>`; };
+      let t = `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="${cw * cols}" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${"<w:gridCol w:w=\"" + cw + "\"/>".repeat(cols)}</w:tblGrid>`;
+      for (const r of rows){ t += "<w:tr>"; for (const c of r.cells){ let inner = await blocks(c); t += `<w:tc><w:tcPr><w:tcW w:w="${cw * (c.colSpan || 1)}" w:type="dxa"/>${c.colSpan > 1 ? `<w:gridSpan w:val="${c.colSpan}"/>` : ""}${bdOf(c)}</w:tcPr>${inner || para("")}</w:tc>`; } t += "</w:tr>"; }
+      return t + "</w:tbl>" + para("", { after:0 });
+    }
+    if ([...node.children].some(c => BLOCK.test(c.tagName))) return await blocks(node);
+    const cs = getComputedStyle(node), txt = node.textContent.trim(), hasImg = node.querySelector("img");
+    if (!txt && !hasImg) return para("", { after:40 });
+    const rtl = /[א-ת]/.test(txt) || !txt, al = cs.textAlign;
+    return para(await inline(node, { sz:24 }), { rtl, jc: al === "center" ? "center" : (rtl ? (al === "left" ? "right" : "left") : "left") });
+  }
+  async function blocks(el){ let o = ""; for (const ch of el.childNodes) o += await block(ch); return o; }
+  let b = "";
+  const hd = document.querySelector("#edPaper [data-head]");
+  if (hd && hd.textContent.trim()) b += await blocks(hd);
+  else b += para(run("בהצלחה!", { sz:28, b:true }), { jc:"center" }) + para(run((state.title || "מבחן במתמטיקה").replace(/^מיפוי\s*[–-]\s*/, ""), { sz:32, b:true }), { jc:"center", after:160 }) + para(run("שם משפחה: _______________     שם פרטי: _______________     כיתה: ________", { sz:22 }), { after:200 });
+  const qEls = [...document.querySelectorAll("#edPaper .edq")];
+  for (let i = 0; i < qEls.length; i++){
+    const blk = ED.qs[i], p = edPts(blk);
+    b += para(run(`שאלה ${i + 1}`, { sz:26, b:true, u:true }) + run(`    (${p == null ? "___" : fmt(p)} נקודות)`, { sz:24, b:true }), { keep:true, before:160, after:60 });
+    b += await blocks(qEls[i].querySelector(".edbody"));
+  }
+  const start = doc.indexOf("<w:body>") + 8, sect = doc.indexOf("<w:sectPr");
+  // a test that brings its own logos in its head doesn't get the template's logo header as well
+  const tail = hd && hd.querySelector("img") ? doc.slice(sect).replace(/<w:headerReference[^>]*\/>/g, "") : doc.slice(sect);
+  zip.file("word/document.xml", doc.slice(0, start) + b + tail);
+  zip.file("word/_rels/document.xml.rels", rels);
+  Object.keys(zip.files).forEach(k => { if (zip.files[k].dir) delete zip.files[k]; });
+  return zip.generateAsync({ type:"blob", mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+}
+$("#edWord").onclick = async () => { try { download(await edToDocx(), fileBase().replace(/^מיפוי\s*[–-]\s*/, "") + ".docx"); setMsg("#edMsg", "ok", "✓ המבחן הורד ב-Word. המלל נשאר מלל, והתמונות נשארות תמונות." + lastLink); } catch(e){ console.error(e); setMsg("#edMsg", "bad", "שגיאה ביצירת קובץ ה-Word: " + esc(e.message || e)); } };
+$("#edPdf").onclick = () => { edSave(); edSelectImg(null); document.body.classList.add("print-ed"); document.body.classList.toggle("print-bw", $("#edBW").checked); const done = () => { document.body.classList.remove("print-ed", "print-bw"); removeEventListener("afterprint", done); }; addEventListener("afterprint", done); setMsg("#edMsg", "info", 'בחלון שנפתח בוחרים "שמירה כ-PDF" במקום מדפסת.'); print(); };
+$("#edMoedB").onclick = async () => {
+  try {
+    edSave(); await loadLib("jszip");
+    const w = Object.assign(wizDefault(), state.wiz || {}, { moed:"ב׳", auto:false, topic:(state.wiz && state.wiz.topic) || "" });
+    w.qs = ED.qs.map((blk, i) => ({ topic: blk.items[0].topic || "", pts: edPts(blk), content: /<img/i.test(blk.html) ? "both" : "text", subs: blk.items.length > 1 ? blk.items.map(it => ({ pts: it.max })) : [] }));
+    const res = await fetch("template.docx"); const zip = await JSZip.loadAsync(await res.arrayBuffer());
+    const doc = await zip.file("word/document.xml").async("string"), start = doc.indexOf("<w:body>") + 8, sect = doc.indexOf("<w:sectPr");
+    zip.file("word/document.xml", doc.slice(0, start) + wizBody(w) + doc.slice(sect));
+    Object.keys(zip.files).forEach(k => { if (zip.files[k].dir) delete zip.files[k]; });
+    download(await zip.generateAsync({ type:"blob", mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), fileBase().replace(/^מיפוי\s*[–-]\s*/, "") + " - מועד ב.docx");
+    setMsg("#edMsg", "ok", "✓ הורד שלד למועד ב׳: אותן שאלות, אותו ניקוד ואותם נושאים, עם מקום לכתוב שאלות חדשות." + lastLink);
+  } catch(e){ console.error(e); setMsg("#edMsg", "bad", "שגיאה: " + esc(e.message || e)); }
+};
+$("#edClose").onclick = () => { edSave(); $("#testEd").classList.add("hidden"); };
 
 /* init */
 if (restore()){
