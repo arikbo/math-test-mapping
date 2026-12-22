@@ -200,6 +200,10 @@ footer{color:var(--muted);text-align:center;font-size:13px;padding:10px 16px 30p
     <label class="inline"><input type="checkbox" id="showTopic"> שורת נושא</label>
     <label class="inline"><input type="checkbox" id="showSid" checked> עמודת מס׳ זיהוי</label>
   </div>
+  <div class="row" style="margin-bottom:12px;align-items:center">
+    <label class="inline">מבחן בחירה: עונים על <input type="number" id="choiceN" min="0" step="1" style="width:64px" aria-label="מספר שאלות לענות"> שאלות. כל שאלה נוספת: <input type="number" id="choiceB" min="0" step="0.5" style="width:64px" aria-label="נקודות בונוס לשאלה נוספת"> נק׳ בונוס</label>
+    <span class="sub" style="margin:0">(ריק = מבחן רגיל. במבחן בחירה, בשאלה שהתלמיד לא בחר משאירים את התאים ריקים, לא 0.)</span>
+  </div>
   <div class="tablewrap"><table class="map" id="mapTable"></table></div>
   <div class="row" style="margin-top:12px">
     <button class="btn" id="addRowBtn" type="button">＋ הוספת תלמיד</button>
@@ -227,10 +231,11 @@ footer{color:var(--muted);text-align:center;font-size:13px;padding:10px 16px 30p
     <button class="btn big hidden" id="myWordBtn" type="button">⬇ המבחן שלי עם טבלת ניקוד</button>
     <button class="btn danger" id="resetBtn" type="button">התחלה מחדש</button>
   </div>
+  <div class="legend hidden" id="pdfWordNote">את המבחן עצמו עם טבלת ניקוד אפשר להוריד רק כשמעלים את המבחן כקובץ Word. מ-PDF אפשר לבנות מיפוי, אבל לא לשחזר את קובץ ה-Word.</div>
   <div class="msg" id="expMsg"></div>
 </section>
 </main>
-<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ג</span></footer>
+<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ה</span></footer>
 
 <script>
 "use strict";
@@ -272,7 +277,7 @@ let uid = 1;
 const nid = () => "i" + (uid++) + Math.random().toString(36).slice(2, 6);
 let state = freshState();
 function freshState(){
-  return { title:"", levels:DEFAULT_LEVELS.slice(), showTopic:false, showSid:true,
+  return { title:"", levels:DEFAULT_LEVELS.slice(), showTopic:false, showSid:true, choice:null,
     items:[], students:blankStudents(DEFAULT_ROWS) };
 }
 function blankStudents(n){ return Array.from({length:n}, () => ({id:nid(), name:"", sid:"", scores:{}})); }
@@ -459,7 +464,18 @@ function parseTest(raw){
       qq.subs.unshift({ letter: "א", points: p, text: [""] });
     }
   }
-  return toItems(qs);
+  const res = toItems(qs);
+  res.choice = detectChoice(lines.join("\n"));
+  return res;
+}
+/* "יש לענות על 6 שאלות" / "ענו על 5 מתוך 7" + "5 נקודות בונוס" → a choice test */
+function detectChoice(text){
+  let n = 0, m;
+  const re = /(?:לענות|ענו|עליכם לענות|יש לענות)\s+על\s*(\d+)\s*(?:שאלות|מתוך)/g;
+  while ((m = re.exec(text))) n = Math.max(n, +m[1]);
+  if (!n) return null;
+  const b = text.match(/(\d+(?:\.\d+)?)\s*-?\s*(?:נקודות|נק['׳]?)\s*בונוס/) || text.match(/בונוס\s*(?:של)?\s*(\d+(?:\.\d+)?)/);
+  return { n, bonus: b ? +b[1] : 0 };
 }
 function isPlausibleSub(q, letter, line){
   const idx = HEB_LETTERS.indexOf(letter);
@@ -504,6 +520,7 @@ function toItems(qs){
     items.forEach((it, i) => it.max = per + (i < 100 - per * items.length ? 1 : 0));
     warnings.length = 0;
     warnings.push("לא נמצא ניקוד במבחן – חילקתי 100 נקודות שווה בשווה. ניתן לעדכן בשורת \"ניקוד מרבי\".");
+    return { items, warnings, questions:qs.length, noPoints:true };
   }
   return { items, warnings, questions:qs.length };
 }
@@ -825,6 +842,20 @@ function cleanTitle(name){
   t = t.replace(/[_]+/g, " ").replace(/\s*-{2,}\s*/g, " – ").replace(/-/g, " ").replace(/\s+/g, " ").trim();
   return t || "מבחן";
 }
+/* choice test without points: every question is worth 100/n, split evenly between its sub-items */
+function splitChoicePoints(){
+  const n = state.choice.n, per = 100 / n;
+  questionGroups().forEach(g => {
+    const k = g.its.length, each = Math.floor(per / k * 100) / 100;
+    g.its.forEach((it, i) => it.max = i < k - 1 ? each : Math.round((per - each * (k - 1)) * 100) / 100);
+  });
+}
+function choiceNote(){
+  if (!isChoice()) return "";
+  const c = state.choice;
+  return `מבחן בחירה: עונים על ${c.n} שאלות` + (c.bonus ? `, וכל שאלה נוספת מזכה עד ${fmt(c.bonus)} נקודות בונוס` : "") +
+    `. הציון: ${c.n} השאלות הטובות של התלמיד/ה` + (c.bonus ? `, ועל כל שאלה נוספת חלק יחסי מהבונוס` : "") + `. בשאלה שלא נבחרה משאירים תאים ריקים.`;
+}
 /* ---------- step 1 handlers ---------- */
 /* a new test: students saved from an earlier draft in this browser are kept only if the teacher says so */
 function askKeepStudents(){
@@ -847,6 +878,11 @@ function applyParsed(res, source){
   }
   state.items = res.items;
   if (state.items.some(i => i.topic)) state.showTopic = true;
+  state.choice = res.choice || null;
+  if (state.choice && res.noPoints){
+    splitChoicePoints();
+    res.warnings = [`לא נמצא ניקוד במבחן. זה מבחן בחירה (עונים על ${state.choice.n} שאלות), אז כל שאלה קיבלה ${fmt(100 / state.choice.n)} נקודות, מחולקות שווה בין הסעיפים שלה. אפשר לשנות בשורת "ניקוד מרבי".`];
+  }
   // keep students but drop scores for columns that no longer exist
   const ids = new Set(state.items.map(i => i.id));
   state.students.forEach(s => { for (const k in s.scores) if (!ids.has(k)) delete s.scores[k]; });
@@ -856,6 +892,7 @@ function applyParsed(res, source){
   const bonus = state.items.filter(isBonus).reduce((a, i) => a + (+i.max || 0), 0);
   if (bonus) html += ` (ועוד <b>${fmt(bonus)}</b> נקודות בונוס – לא נספרות ב-100, והציון לא עולה על 100)`;
   if (Math.abs(total - 100) > 0.01) html += ` <br>⚠ הסכום אינו 100 – הציון יחושב באחוזים מתוך ${fmt(total)}.`;
+  if (isChoice()) html += "<br>✓ " + esc(choiceNote());
   if (res.warnings.length) html += "<br>" + res.warnings.map(w => "⚠ " + esc(w)).join("<br>");
   html += `<div id="fixBox">${fixSuggestions()}</div>`;
   setMsg("#testMsg", res.warnings.length || Math.abs(total - 100) > 0.01 ? "warn" : "ok", html);
@@ -876,7 +913,7 @@ function fixSuggestions(){
   const maxQ = nums.length ? Math.max(...nums) : 0;
   const gaps = []; for (let n = 1; n < maxQ; n++) if (!nums.includes(n)) gaps.push(n);
   const nulls = items.filter(i => i.max == null);
-  const known = items.reduce((a, i) => a + (isBonus(i) ? 0 : (+i.max || 0)), 0), missing = Math.round((100 - known) * 2) / 2;
+  const known = isChoice() ? total : items.reduce((a, i) => a + (isBonus(i) ? 0 : (+i.max || 0)), 0), missing = Math.round((100 - known) * 2) / 2;
   if (Math.abs(total - 100) < 0.01 && !nulls.length)
     return gaps.length ? `<div style="margin-top:8px">ℹ️ אין במבחן שאלה ${gaps.join(", ")} – אם זו לא טעות במספור, כדאי לבדוק.</div>` : "";
   const parts = [];
@@ -934,6 +971,7 @@ async function handleTestFile(file){
     // Word file whose score table is missing or out of date → offer the same file with an updated table
     const okTotal = Math.abs(sumMax() - 100) < 0.01;
     $("#myWordBtn").classList.toggle("hidden", !lastDocx);
+    $("#pdfWordNote").classList.toggle("hidden", !!lastDocx || !res.items.length);
     if (lastDocx && (!fromTable || res.tableOutdated) && res.items.length){
       if (!okTotal) $("#testMsg").insertAdjacentHTML("beforeend", `<div style="margin-top:8px">לפני הורדת המבחן עם טבלת ניקוד: כדאי לתקן את הניקוד בטבלת המיפוי (שלב 3) עד שהסכום הוא 100 – הטבלה ב-Word תיבנה לפי מה שמופיע שם.</div>`);
       $("#testMsg").insertAdjacentHTML("beforeend", `<div class="row" style="margin-top:10px"><button class="btn primary" type="button" id="fixTableBtn">⬇ הורדת המבחן עם טבלת ניקוד ${fromTable ? "מעודכנת" : "בסוף"}</button></div>`);
@@ -1110,7 +1148,34 @@ function defaultStudents(){
    TABLE
    ========================================================= */
 const isBonus = it => /בונוס/.test(String(it.q));
-const sumMax = () => state.items.reduce((a, it) => a + (isBonus(it) ? 0 : (+it.max || 0)), 0);
+const rawMax = () => state.items.reduce((a, it) => a + (isBonus(it) ? 0 : (+it.max || 0)), 0);
+const isChoice = () => !!(state.choice && state.choice.n > 0);
+/* question numbers in order, with the items of each (bonus questions apart) */
+function questionGroups(){
+  const g = new Map();
+  state.items.forEach(it => { if (isBonus(it)) return; const k = String(it.q); if (!g.has(k)) g.set(k, []); g.get(k).push(it); });
+  return [...g.entries()].map(([q, its]) => ({ q, its, max: its.reduce((a, i) => a + (+i.max || 0), 0) }));
+}
+/* in a choice test the full mark is the n largest questions (100 when they are equal) */
+const sumMax = () => {
+  if (!isChoice()) return rawMax();
+  const ms = questionGroups().map(g => g.max).sort((a, b) => b - a);
+  return Math.round(ms.slice(0, state.choice.n).reduce((a, b) => a + b, 0) * 10) / 10;
+};
+/* choice grade: the n best questions count in full, each extra question adds (its share) × bonus */
+function choiceGrade(s){
+  const qs = questionGroups(), n = state.choice.n, b = +state.choice.bonus || 0;
+  const per = qs.map(g => {
+    let any = false, t = 0;
+    g.its.forEach(it => { const v = s.scores[it.id]; if (v !== "" && v != null && !isNaN(v)){ any = true; t += +v; } });
+    return any ? { t, max: g.max } : null;
+  }).filter(Boolean).sort((x, y) => y.t - x.t);
+  if (!per.length) return null;
+  const base = sumMax() || 100;
+  let g = per.slice(0, n).reduce((a, x) => a + x.t, 0) / base * 100;
+  per.slice(n).forEach(x => { if (x.max) g += x.t / x.max * b; });
+  return Math.min(100, Math.round(g));
+}
 const fmt = n => (n == null || n === "" || isNaN(n)) ? "" : (Math.round(n * 10) / 10).toString();
 function studentTotal(s){
   let any = false, t = 0;
@@ -1118,6 +1183,7 @@ function studentTotal(s){
   return any ? t : null;
 }
 function studentGrade(s){
+  if (isChoice()) return choiceGrade(s);
   const t = studentTotal(s), m = sumMax();
   return t == null || !m ? null : Math.min(100, Math.round(t / m * 100));
 }
@@ -1127,6 +1193,8 @@ function render(){
   $("#titleInput").value = state.title || "";
   $("#showTopic").checked = !!state.showTopic;
   $("#showSid").checked = !!state.showSid;
+  $("#choiceN").value = isChoice() ? state.choice.n : "";
+  $("#choiceB").value = isChoice() && state.choice.bonus ? state.choice.bonus : "";
   $("#levelsInput").value = state.levels.join(", ");
   const T = $("#mapTable");
   const its = state.items;
@@ -1347,9 +1415,9 @@ function buildWorkbook(){
   tc.font = { name:"Arial", size:14, bold:true }; tc.alignment = { horizontal:"center" };
   ws.mergeCells(2, 1, 2, nCols);
   const nc = ws.getCell(2, 1);
-  nc.value = "יש למלא רק את התאים הצהובים (שמות וניקוד). סה״כ, ציון, ממוצעים וגיליון הסיכום מחושבים אוטומטית. שורות תלמידים שלא בשימוש אפשר למחוק.";
+  nc.value = "יש למלא רק את התאים הצהובים (שמות וניקוד). סה״כ, ציון, ממוצעים וגיליון הסיכום מחושבים אוטומטית. שורות תלמידים שלא בשימוש אפשר למחוק." + (isChoice() ? " " + choiceNote() : "");
   nc.font = { name:"Arial", size:10, italic:true, color:{ argb:"FF555555" } }; nc.alignment = { horizontal:"center", wrapText:true };
-  ws.getRow(2).height = 30;
+  ws.getRow(2).height = isChoice() ? 45 : 30;
 
   const headerLabels = ["שאלה", "סעיף"].concat(topic ? ["נושא"] : []).concat(["רמת חשיבה", "תיאור", "ניקוד מרבי"]);
   const R = {}; let r = 4;
@@ -1394,7 +1462,19 @@ function buildWorkbook(){
   });
   const tm = ws.getCell(hdrRow, cTot + 1);
   const bonusCols = its.map((it, j) => isBonus(it) ? `-${L(c0 + j)}${hdrRow}` : "").join("");
-  tm.value = { formula:`SUM(${firstItem}${hdrRow}:${lastItem}${hdrRow})${bonusCols}`, result: sumMax() };
+  tm.value = isChoice() ? sumMax() : { formula:`SUM(${firstItem}${hdrRow}:${lastItem}${hdrRow})${bonusCols}`, result: sumMax() };
+  // choice test: one helper column per question (its points), to the left of the grade
+  const QG = isChoice() ? questionGroups() : [];
+  const cQ0 = cGrade + 1;                       // 0-based first helper column
+  QG.forEach((g, k) => {
+    const col = cQ0 + k + 1;
+    ws.mergeCells(R["שאלה"], col, hdrRow - 1, col);
+    const c = ws.getCell(R["שאלה"], col);
+    c.value = "שאלה " + g.q; c.font = { name:"Arial", size:9, bold:true }; c.fill = GREY; c.alignment = { horizontal:"center", vertical:"middle", wrapText:true };
+    for (let rr = R["שאלה"]; rr < hdrRow; rr++) ws.getCell(rr, col).border = border;
+    const m = ws.getCell(hdrRow, col); m.value = g.max; m.font = bold; m.fill = GREY; m.border = border; m.alignment = { horizontal:"center" };
+    ws.getColumn(col).width = 8;
+  });
   tm.font = bold; tm.fill = HEAD; tm.border = border; tm.alignment = { horizontal:"center" };
   const gm = ws.getCell(hdrRow, cGrade + 1); gm.value = 100; gm.font = bold; gm.fill = HEAD; gm.border = border; gm.alignment = { horizontal:"center" };
   // the lead columns' captions for student rows go in the row just above the students? use "ניקוד מרבי" row label is merged; add a caption row
@@ -1409,6 +1489,18 @@ function buildWorkbook(){
     its.forEach((it, j) => { const v = s.scores[it.id]; set(c0 + j + 1, v == null || v === "" ? null : +v, font, YELLOW); });
     const t = studentTotal(s), g = studentGrade(s);
     set(cTot + 1, { formula:`IF(COUNT(${firstItem}${row}:${lastItem}${row})=0,"",SUM(${firstItem}${row}:${lastItem}${row}))`, result: t == null ? "" : t }, bold, GREY);
+    if (QG.length){
+      QG.forEach((gq, k) => {
+        const refs = gq.its.map(it => `${L(c0 + its.indexOf(it))}${row}`);
+        const cnt = refs.map(x => `COUNT(${x})`).join("+"), sm = refs.join(",");
+        set(cQ0 + k + 1, { formula:`IF(${cnt}=0,"",SUM(${sm}))` }, font, GREY);
+      });
+      const H = `${L(cQ0)}${row}:${L(cQ0 + QG.length - 1)}${row}`, n = state.choice.n, b = +state.choice.bonus || 0;
+      const top = Array.from({ length:n }, (_, k) => `IFERROR(LARGE(${H},${k + 1}),0)`).join("+");
+      const per = sumMax() / n;
+      const f = `IF(${L(cTot)}${row}="","",MIN(100,ROUND((${top})/$${L(cTot)}$${hdrRow}*100` + (b ? `+(SUM(${H})-(${top}))/${+per.toFixed(4)}*${b}` : "") + `,0)))`;
+      set(cGrade + 1, { formula:f, result: g == null ? "" : g }, bold, GREY);
+    } else
     set(cGrade + 1, { formula:`IF(${L(cTot)}${row}="","",MIN(100,ROUND(${L(cTot)}${row}/$${L(cTot)}$${hdrRow}*100,0)))`, result: g == null ? "" : g }, bold, GREY);
   });
   // validation on score cells
@@ -1427,13 +1519,18 @@ function buildWorkbook(){
     for (let k = 1; k <= c0; k++) ws.getCell(row, k).border = border;
   };
   avgSet(rAvg, "ממוצע כיתה"); avgSet(rPct, "אחוז הצלחה");
+  if (isChoice()){
+    const rCnt = rPct + 1; avgSet(rCnt, "מספר עונים");
+    its.forEach((it, j) => { const colL = L(c0 + j); const c = ws.getCell(rCnt, c0 + j + 1);
+      c.value = { formula:`COUNT(${colL}${rFirst}:${colL}${rLast})` }; c.font = bold; c.fill = HEAD; c.border = border; c.alignment = { horizontal:"center" }; });
+  }
   its.concat([{ max:null, _tot:true }, { _grade:true }]).forEach((it, j) => {
     const colL = L(c0 + j);
     const a = ws.getCell(rAvg, c0 + j + 1);
     a.value = studs.length ? { formula:`IFERROR(ROUND(AVERAGE(${colL}${rFirst}:${colL}${rLast}),1),"")` } : "";
     a.font = bold; a.fill = HEAD; a.border = border; a.alignment = { horizontal:"center" };
     const p = ws.getCell(rPct, c0 + j + 1);
-    p.value = it._grade ? "" : { formula:`IFERROR(${colL}${rAvg}/${colL}${hdrRow},"")` };
+    p.value = it._grade ? "" : { formula:`IFERROR(AVERAGE(${colL}${rFirst}:${colL}${rLast})/${colL}${hdrRow},"")` };
     p.numFmt = "0%"; p.font = bold; p.fill = HEAD; p.border = border; p.alignment = { horizontal:"center" };
   });
   // conditional formatting: grade < 55, success < 55%
@@ -1865,6 +1962,16 @@ $("#trimBtn").onclick = () => {
   render(); save();
 };
 $("#titleInput").oninput = e => { state.title = e.target.value; save(); };
+function onChoiceChange(){
+  const n = parseInt($("#choiceN").value, 10), b = parseFloat($("#choiceB").value);
+  const was = isChoice();
+  state.choice = n > 0 ? { n, bonus: b > 0 ? b : 0 } : null;
+  if (isChoice() && !was && state.items.length && Math.abs(rawMax() - 100) < 0.01 &&
+      confirm(`לחלק מחדש את הניקוד כך שכל שאלה תהיה שווה ${fmt(100 / n)} נקודות (מחולקות שווה בין הסעיפים שלה)?`)) splitChoicePoints();
+  render(); save();
+}
+$("#choiceN").onchange = onChoiceChange;
+$("#choiceB").onchange = onChoiceChange;
 $("#showTopic").onchange = e => { state.showTopic = e.target.checked; render(); save(); };
 $("#showSid").onchange = e => { state.showSid = e.target.checked; render(); save(); };
 $("#levelsInput").onchange = e => {
