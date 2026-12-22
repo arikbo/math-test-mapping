@@ -103,6 +103,7 @@ footer{color:var(--muted);text-align:center;font-size:13px;padding:10px 16px 30p
 .brow{padding:10px 8px;border-bottom:1px dashed var(--line)}
 .bhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
 .brow b{min-width:62px}
+.brow .bhead input.btopic.guess{background:#fff4d6;border:1.5px dashed #c98a00}
 .brow .bhead input.btopic{width:210px!important;min-width:150px;max-width:100%}
 .bsum{font-weight:700;color:var(--muted)}
 .bstem{color:var(--muted);font-size:14px;margin:0 4px 6px;line-height:1.5}
@@ -178,6 +179,7 @@ footer{color:var(--muted);text-align:center;font-size:13px;padding:10px 16px 30p
   <div id="builder" class="builder hidden">
     <h3 id="eTitle">השאלות והניקוד</h3>
     <p class="legend" style="margin-top:0" id="eHelp"></p>
+    <div id="bGuess" class="legend hidden"></div>
     <div id="bRows"></div>
     <div class="row" style="margin-top:10px">
       <button class="btn" id="bAdd" type="button">＋ שאלה</button>
@@ -258,7 +260,7 @@ footer{color:var(--muted);text-align:center;font-size:13px;padding:10px 16px 30p
   <div class="msg" id="expMsg"></div>
 </section>
 </main>
-<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-י</span></footer>
+<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-כ</span></footer>
 
 <script>
 "use strict";
@@ -516,10 +518,65 @@ function isPlausibleSub(q, letter, line){
   // allow skipping one letter only if the line clearly looks like a sub-item ("ג." / "ג)")
   return idx === expected + 1 && /^[^\s]['.)]/.test(line);
 }
+/* a question without lettered sub-items but with numbered exercises "1) … 2) … 3) …" → each exercise is a sub-item */
+function splitNumbered(q){
+  if (q.subs.length) return false;
+  const text = q.text.join("\n");
+  const re = /(^|\n|\s)\(?(\d{1,2})\)\s+|(^|\n)\s*(\d{1,2})\.\s+/g;
+  const marks = []; let m;
+  while ((m = re.exec(text))){ const n = +(m[2] || m[4]); marks.push({ n, at: m.index + (m[1] || m[3] || "").length, end: re.lastIndex }); }
+  // the run 1, 2, 3 … in order
+  const run = []; for (const mk of marks){ if (mk.n === run.length + 1) run.push(mk); }
+  if (run.length < 2) return false;
+  const stem = text.slice(0, run[0].at).replace(/\s+/g, " ").trim();
+  const parts = run.map((mk, i) => text.slice(mk.end, i + 1 < run.length ? run[i + 1].at : text.length).replace(/\s+/g, " ").trim());
+  // multiple choice ("הקיפו את התשובה הנכונה: 1) … 2) …") stays one item
+  if (/סמנו|הקיפו|בחרו|התשובה הנכונה|נכון או לא/.test(stem) && parts.every(t => t.length < 40)) return false;
+  if (parts.some(t => !t)) return false;
+  q.subs = parts.map((t, i) => ({ letter: HEB_LETTERS[i] || String(i + 1), points: null, text: [`${i + 1}) ${t}`] }));
+  q.text = [stem];
+  q.splitNum = run.length;
+  return true;
+}
+/* a topic from the question's words, when the test doesn't name one (the teacher confirms it) */
+const TOPIC_RULES = [
+  ["משפט פיתגורס", /פיתגורס|פיתגורוס|היתר\b|ניצבים/],
+  ["דלתון", /דלתון/],
+  ["פרבולה", /פרבול|ציר הסימטריה|ציר סימטריה|קודקוד הפרבולה/],
+  ["כפל מקוצר", /כפל מקוצר|נוסחאות הכפל|\([^()]*[+−-][^()]*\)²/],
+  ["פירוק לגורמים", /פירוק לגורמים|פרקו לגורמים|גורם משותף|ספ"ח|ספ״ח/],
+  ["שברים אלגבריים", /שבר(ים)? אלגברי|תחום הצבה|צמצמו/],
+  ["משוואה ריבועית", /משוואה ריבועית|x²[^=]*=\s*0/],
+  ["חקירת פונקציה", /חקירת|תחום עלי|תחום ירידה|תחומי חיוביות/],
+  ["פונקציה קווית", /שיפוע|פונקציה קווית|ישר העובר|הישר y|y\s*=\s*[−-]?\d*\.?\d*\s*x\s*[+−-]|נקודת החיתוך של הישר/],
+  ["מערכת צירים", /מערכת צירים|מערכת הצירים|שיעורי הנקוד|רביע/],
+  ["קנה מידה", /קנה מידה|קנ"מ/],
+  ["אחוזים", /אחוז|%/],
+  ["יחס ופרופורציה", /יחס|פרופורצי/],
+  ["חוקיות", /חוקיות|סדרה|האיבר ה/],
+  ["מספרים מכוונים", /מכוונ|ערך מוחלט|מספר נגדי|\|[−-]?\d+\|/],
+  ["זוויות", /זווית|זוית|זוויות|∢|∡|צמודות|קודקודיות|מתחלפות|מתאימות|[αβγ]|\d°/],
+  ["חפיפה", /חופפ|חפיפה|שווה.שוקיים/],
+  ["שטחים והיקפים", /שטח|היקף/],
+  ["משוואות", /משווא|פתרו:|מצאו את x|נעלם/],
+  ["ביטויים אלגבריים", /ביטוי|פשטו|כנסו|הצבה|הציבו/],
+];
+function guessTopic(text){
+  // the topic with the most hits wins; on a tie, the one higher in the list (more specific)
+  const t = normalize(String(text || ""));
+  let best = "", bestN = 0;
+  for (const [name, re] of TOPIC_RULES){
+    const n = (t.match(new RegExp(re.source, "g")) || []).length;
+    if (n > bestN){ best = name; bestN = n; }
+  }
+  return best;
+}
 function toItems(qs){
   const items = [], warnings = [];
   for (const q of qs){
+    if (splitNumbered(q)) warnings.push(`בשאלה ${q.num} כל תרגיל ממוספר, 1) עד ${q.splitNum}), הוא סעיף נפרד.`);
     const qText = q.text.join(" ");
+    const qGuess = q.topic ? "" : guessTopic(qText + " " + q.subs.map(x => x.text.join(" ")).join(" "));
     if (q.subs.length){
       const known = q.subs.filter(s => s.points != null).reduce((a, s) => a + s.points, 0);
       const missing = q.subs.filter(s => s.points == null);
@@ -528,7 +585,9 @@ function toItems(qs){
         // split into half-points, remainder to the last one, so the sub-items always add up to the question
         const rem = Math.max(0, q.points - known);
         share = Math.floor(rem / missing.length * 2) / 2;
-        missing[missing.length - 1].points = rem - share * (missing.length - 1);
+        // numbered exercises split from one question: equal shares (2 decimals) rather than uneven half points
+        if (q.splitNum && !Number.isInteger(rem / missing.length * 2)) share = Math.floor(rem / missing.length * 100) / 100;
+        missing[missing.length - 1].points = Math.round((rem - share * (missing.length - 1)) * 100) / 100;
         warnings.push(`בשאלה ${q.num} חילקתי את הניקוד בין הסעיפים שלא צוין להם ניקוד – כדאי לבדוק.`);
       } else if (missing.length){
         warnings.push(`בשאלה ${q.num} לא נמצא ניקוד לסעיפים ${missing.map(s => s.letter).join(", ")}.`);
@@ -538,11 +597,12 @@ function toItems(qs){
         warnings.push(`בשאלה ${q.num}: סכום הסעיפים (${subSum}) שונה מהניקוד של השאלה (${q.points}).`);
       for (const s of q.subs){
         const txt = s.text.join(" ");
-        items.push({ id:nid(), q:q.num, sub:s.letter, topic:q.topic || "", level:guessLevel(txt + " " + (q.subs.length === 1 ? qText : "")), max:s.points ?? share ?? null, desc:txt.trim().slice(0, 80), full:txt.trim().slice(0, 500), stem:qText.trim().slice(0, 500) });
+        const g = q.topic ? "" : (qGuess || guessTopic(txt));
+        items.push({ id:nid(), q:q.num, sub:s.letter, topic:q.topic || g, topicGuess: !q.topic && !!g, level:guessLevel(txt + " " + (q.subs.length === 1 ? qText : "")), max:s.points ?? share ?? null, desc:txt.trim().slice(0, 80), full:txt.trim().slice(0, 500), stem:qText.trim().slice(0, 500) });
       }
     } else {
       if (q.points == null) warnings.push(`לשאלה ${q.num} לא נמצא ניקוד.`);
-      items.push({ id:nid(), q:q.num, sub:"", topic:q.topic || "", level:guessLevel(qText), max:q.points, desc:qText.trim().slice(0, 80), full:qText.trim().slice(0, 700) });
+      items.push({ id:nid(), q:q.num, sub:"", topic:q.topic || qGuess, topicGuess: !q.topic && !!qGuess, level:guessLevel(qText), max:q.points, desc:qText.trim().slice(0, 80), full:qText.trim().slice(0, 700) });
     }
   }
   // nothing had points at all → split 100 evenly
@@ -1845,6 +1905,8 @@ const eTotal = () => {
   return qs.reduce((a, b) => a + b, 0);
 };
 function eTotalHtml(){
+  const ng = eQs.filter(q => q.topicGuess && q.topic).length;
+  const gn = $("#bGuess"); if (gn){ gn.classList.toggle("hidden", !ng); gn.textContent = `🔎 ב-${ng} שאלות האתר ניחש את הנושא לפי המילים בשאלה (מסומן בצהוב). בדקו ותקנו אם צריך.`; }
   const total = eTotal(), ok = Math.abs(total - 100) < 0.01;
   const missing = eQs.reduce((a, q) => a + (q.subs.length ? q.subs.filter(s => s.pts == null || s.pts === "").length : (q.pts == null || q.pts === "" ? 1 : 0)), 0);
   let h = `סך הכול: <b>${fmt(total)}</b> מתוך 100 ${ok ? "✓" : total < 100 ? `· חסרות ${fmt(100 - total)}` : `· ${fmt(total - 100)} יותר מדי`}`;
@@ -1857,7 +1919,7 @@ function editorFromItems(){
   const qs = [];
   for (const it of state.items){
     let q = qs.find(z => z.q === String(it.q));
-    if (!q){ q = { q:String(it.q), missing:false, subs:[], pts:null, text:"", topic:it.topic || "", stem:it.stem || "" }; qs.push(q); }
+    if (!q){ q = { q:String(it.q), missing:false, subs:[], pts:null, text:"", topic:it.topic || "", topicGuess:!!it.topicGuess, stem:it.stem || "" }; qs.push(q); }
     if (it.sub) q.subs.push({ letter:it.sub, pts:it.max, desc:it.desc, full:it.full || it.desc || "", level:it.level });
     else { q.pts = it.max; q.full = it.full || it.desc || ""; q.desc = it.desc; q.level = it.level; }
   }
@@ -1891,7 +1953,7 @@ function renderEditor(){
     const noPts = q.subs.length ? q.subs.some(s => s.pts == null || s.pts === "") : (q.pts == null || q.pts === "");
     h += `<div class="brow${q.missing || noPts ? " missing" : ""}">
       <div class="bhead"><b>שאלה <input data-e="q" data-i="${i}" value="${esc(q.q)}" style="width:52px" aria-label="מספר שאלה"></b>
-      <input data-e="topic" data-i="${i}" value="${esc(q.topic || "")}" placeholder="נושא" class="btopic" aria-label="נושא">
+      <input data-e="topic" data-i="${i}" value="${esc(q.topic || "")}" placeholder="נושא" class="btopic${q.topicGuess && q.topic ? " guess" : ""}" aria-label="נושא" title="${q.topicGuess ? "האתר ניחש את הנושא מהמילים בשאלה. בדקו ותקנו אם צריך." : ""}">
       ${q.missing ? '<span class="tag">לא נמצאה – השלימו</span>' : noPts ? '<span class="tag">חסר ניקוד</span>' : ""}
       <label class="bns">סעיפים <select data-e="nsubs" data-i="${i}">${[0,2,3,4,5,6,7,8].map(n => `<option value="${n}"${n === q.subs.length ? " selected" : ""}>${n ? HEB_LETTERS.slice(0, n).split("").join(",") : "בלי"}</option>`).join("")}</select></label>
       <span class="bsum">= ${fmt(eQSum(q))} נק׳</span>
@@ -1917,7 +1979,7 @@ $("#bRows").addEventListener("input", e => {
   else if (el.dataset.e === "pts") q.pts = el.value === "" ? null : +el.value;
   else if (el.dataset.e === "q") q.q = el.value.trim();
   else if (el.dataset.e === "text") q.text = el.value;
-  else if (el.dataset.e === "topic"){ q.topic = el.value; return; }
+  else if (el.dataset.e === "topic"){ q.topic = el.value; q.topicGuess = false; el.classList.remove("guess"); return; }
   else return;
   if (el.dataset.e !== "text"){ q.missing = false;
     if (el.dataset.e === "sp" || el.dataset.e === "pts") el.classList.toggle("empty", el.value === "");
@@ -1982,7 +2044,7 @@ function editorToItems(){
     const list = q.subs.length ? q.subs.map(s => ({ sub:s.letter, max:s.pts, desc:s.desc || (s.full || "").slice(0, 80), full:s.full, level:s.level })) : [{ sub:"", max:q.pts, desc:q.desc, full:q.full, level:q.level }];
     for (const x of list){
       const prev = find(q.q, x.sub);
-      items.push({ id: prev ? prev.id : nid(), q:q.q, sub:x.sub, topic: q.topic != null && q.topic !== "" ? q.topic.trim() : (prev ? prev.topic : ""), full:x.full || "", stem:q.subs.length ? (q.stem || "") : "",
+      items.push({ id: prev ? prev.id : nid(), q:q.q, sub:x.sub, topic: q.topic != null && q.topic !== "" ? q.topic.trim() : (prev ? prev.topic : ""), topicGuess: !!q.topicGuess, full:x.full || "", stem:q.subs.length ? (q.stem || "") : "",
         level: x.level || (prev ? prev.level : (eMode === "new" ? "" : guessLevel(x.desc || ""))),
         max: x.max == null || x.max === "" ? null : +x.max, desc: x.desc || (prev ? prev.desc : "") });
     }
