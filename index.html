@@ -100,8 +100,24 @@ footer{color:var(--muted);text-align:center;font-size:13px;padding:10px 16px 30p
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
 .builder{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:14px;background:#fafbfc}
 .builder h3{margin:0 0 6px;font-size:18px}
-.brow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.brow{padding:10px 8px;border-bottom:1px dashed var(--line)}
+.bhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
 .brow b{min-width:62px}
+.brow .bhead input.btopic{width:210px!important;min-width:150px;max-width:100%}
+.bsum{font-weight:700;color:var(--muted)}
+.bstem{color:var(--muted);font-size:14px;margin:0 4px 6px;line-height:1.5}
+.bline{display:flex;align-items:flex-start;gap:10px;padding:6px 4px;border-radius:8px}
+.bline:hover{background:#fff}
+.bline .bl{font-weight:800;min-width:20px}
+.bline .btxt{flex:1;line-height:1.5;font-size:15px}
+.bline input{width:92px!important;min-width:92px;flex:none;font-weight:800;text-align:center;padding:6px 4px}
+.bline input.empty{border:2px solid var(--bad);background:var(--bad-soft)}
+.btotal{position:sticky;bottom:0;z-index:5;margin-top:10px;padding:10px 14px;border-radius:12px;font-size:17px;box-shadow:0 -2px 10px rgba(0,0,0,.08)}
+.btotal.ok{background:#e3f5e8;color:#1b6b35;border:1px solid #9fd6b0}
+.btotal.bad{background:#fdecec;color:#9b1c1c;border:1px solid #f2b3b3}
+.btotal .bnote{font-size:14px;margin-top:2px;opacity:.85}
+.btotal .bmiss{font-weight:700}
+.muted{color:var(--muted)}
 .brow.missing{background:var(--bad-soft);border-radius:8px;padding:8px}
 .brow .tag{color:var(--bad);font-weight:700;font-size:14px}
 .brow .subs{display:flex;flex-wrap:wrap;gap:6px}
@@ -158,8 +174,8 @@ footer{color:var(--muted);text-align:center;font-size:13px;padding:10px 16px 30p
     <div id="bRows"></div>
     <div class="row" style="margin-top:10px">
       <button class="btn" id="bAdd" type="button">＋ שאלה</button>
-      <span id="bTotal" class="chip"></span>
     </div>
+    <div id="bTotal" class="btotal"></div>
     <div class="row" style="margin-top:12px">
       <button class="btn primary" id="bMap" type="button">✓ עדכון המיפוי</button>
       <button class="btn" id="bWord" type="button">⬇ שלד המבחן ב-Word</button>
@@ -235,7 +251,7 @@ footer{color:var(--muted);text-align:center;font-size:13px;padding:10px 16px 30p
   <div class="msg" id="expMsg"></div>
 </section>
 </main>
-<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ה</span></footer>
+<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ו</span></footer>
 
 <script>
 "use strict";
@@ -507,11 +523,11 @@ function toItems(qs){
         warnings.push(`בשאלה ${q.num}: סכום הסעיפים (${subSum}) שונה מהניקוד של השאלה (${q.points}).`);
       for (const s of q.subs){
         const txt = s.text.join(" ");
-        items.push({ id:nid(), q:q.num, sub:s.letter, topic:q.topic || "", level:guessLevel(txt + " " + (q.subs.length === 1 ? qText : "")), max:s.points ?? share ?? null, desc:txt.trim().slice(0, 80) });
+        items.push({ id:nid(), q:q.num, sub:s.letter, topic:q.topic || "", level:guessLevel(txt + " " + (q.subs.length === 1 ? qText : "")), max:s.points ?? share ?? null, desc:txt.trim().slice(0, 80), full:txt.trim().slice(0, 500), stem:qText.trim().slice(0, 500) });
       }
     } else {
       if (q.points == null) warnings.push(`לשאלה ${q.num} לא נמצא ניקוד.`);
-      items.push({ id:nid(), q:q.num, sub:"", topic:q.topic || "", level:guessLevel(qText), max:q.points, desc:qText.trim().slice(0, 80) });
+      items.push({ id:nid(), q:q.num, sub:"", topic:q.topic || "", level:guessLevel(qText), max:q.points, desc:qText.trim().slice(0, 80), full:qText.trim().slice(0, 700) });
     }
   }
   // nothing had points at all → split 100 evenly
@@ -967,7 +983,7 @@ async function handleTestFile(file){
     if (res.items.length) askKeepStudents();
     applyParsed(res, file.name);
     const unsure = Math.abs(sumMax() - 100) > 0.01 || state.items.some(i => i.max == null) || editorFromItems().some(q => q.missing);
-    if (unsure && res.items.length) openEditor("fix"); else $("#builder").classList.add("hidden");
+    if ((unsure || res.noPoints) && res.items.length) openEditor("fix"); else $("#builder").classList.add("hidden");
     // Word file whose score table is missing or out of date → offer the same file with an updated table
     const okTotal = Math.abs(sumMax() - 100) < 0.01;
     $("#myWordBtn").classList.toggle("hidden", !lastDocx);
@@ -1663,14 +1679,28 @@ $("#sampleBtn").onclick = () => { askKeepStudents(); $("#testText").value = SAMP
 /* ---------- question editor: build a new test, or fix what was detected ----------
    eQs: [{ q, missing, subs:[{ letter, pts }], pts, text }] – a question has either sub-items or its own points */
 let eQs = [], eMode = "new";
-const eTotal = () => eQs.reduce((a, q) => a + (/בונוס/.test(q.q) ? 0 : (q.subs.length ? q.subs.reduce((x, s) => x + (+s.pts || 0), 0) : (+q.pts || 0))), 0);
+const eQSum = q => q.subs.length ? q.subs.reduce((x, s) => x + (+s.pts || 0), 0) : (+q.pts || 0);
+const eTotal = () => {
+  const qs = eQs.filter(q => !/בונוס/.test(q.q)).map(eQSum);
+  if (isChoice()) return Math.round(qs.sort((a, b) => b - a).slice(0, state.choice.n).reduce((a, b) => a + b, 0) * 10) / 10;
+  return qs.reduce((a, b) => a + b, 0);
+};
+function eTotalHtml(){
+  const total = eTotal(), ok = Math.abs(total - 100) < 0.01;
+  const missing = eQs.reduce((a, q) => a + (q.subs.length ? q.subs.filter(s => s.pts == null || s.pts === "").length : (q.pts == null || q.pts === "" ? 1 : 0)), 0);
+  let h = `סך הכול: <b>${fmt(total)}</b> מתוך 100 ${ok ? "✓" : total < 100 ? `· חסרות ${fmt(100 - total)}` : `· ${fmt(total - 100)} יותר מדי`}`;
+  if (missing) h += ` · <span class="bmiss">${missing} בלי ניקוד</span>`;
+  if (isChoice()) h += `<div class="bnote">מבחן בחירה: נספרות ${state.choice.n} השאלות הגבוהות${state.choice.bonus ? `, ועל כל שאלה נוספת עד ${fmt(state.choice.bonus)} נק׳ בונוס` : ""}</div>`;
+  $("#bTotal").className = "btotal " + (ok && !missing ? "ok" : "bad");
+  $("#bTotal").innerHTML = h;
+}
 function editorFromItems(){
   const qs = [];
   for (const it of state.items){
     let q = qs.find(z => z.q === String(it.q));
-    if (!q){ q = { q:String(it.q), missing:false, subs:[], pts:null, text:"" }; qs.push(q); }
-    if (it.sub) q.subs.push({ letter:it.sub, pts:it.max });
-    else q.pts = it.max;
+    if (!q){ q = { q:String(it.q), missing:false, subs:[], pts:null, text:"", topic:it.topic || "", stem:it.stem || "" }; qs.push(q); }
+    if (it.sub) q.subs.push({ letter:it.sub, pts:it.max, desc:it.desc, full:it.full || it.desc || "", level:it.level });
+    else { q.pts = it.max; q.full = it.full || it.desc || ""; q.desc = it.desc; q.level = it.level; }
   }
   // questions missing from the numbering (1, 2, 4 → 3 is missing): show them so the teacher can fill them in
   const nums = qs.map(q => parseInt(q.q)).filter(n => !isNaN(n)), max = nums.length ? Math.max(...nums) : 0;
@@ -1697,24 +1727,27 @@ function openEditor(mode){
 }
 function renderEditor(){
   let h = "";
+  const ptsIn = (val, attrs) => `<input type="number" min="0" step="0.5" ${attrs} value="${val ?? ""}" placeholder="נק׳" class="${val == null || val === "" ? "empty" : ""}" aria-label="ניקוד">`;
   eQs.forEach((q, i) => {
-    const sum = q.subs.length ? q.subs.reduce((x, s) => x + (+s.pts || 0), 0) : (+q.pts || 0);
     const noPts = q.subs.length ? q.subs.some(s => s.pts == null || s.pts === "") : (q.pts == null || q.pts === "");
-    h += `<div class="brow${q.missing || noPts ? " missing" : ""}"><b>שאלה <input data-e="q" data-i="${i}" value="${esc(q.q)}" style="width:52px"></b>
+    h += `<div class="brow${q.missing || noPts ? " missing" : ""}">
+      <div class="bhead"><b>שאלה <input data-e="q" data-i="${i}" value="${esc(q.q)}" style="width:52px" aria-label="מספר שאלה"></b>
+      <input data-e="topic" data-i="${i}" value="${esc(q.topic || "")}" placeholder="נושא" class="btopic" aria-label="נושא">
       ${q.missing ? '<span class="tag">לא נמצאה – השלימו</span>' : noPts ? '<span class="tag">חסר ניקוד</span>' : ""}
-      <label>סעיפים <select data-e="nsubs" data-i="${i}">${[0,2,3,4,5,6,7,8].map(n => `<option value="${n}"${n === q.subs.length ? " selected" : ""}>${n ? HEB_LETTERS.slice(0, n).split("").join(",") : "בלי"}</option>`).join("")}</select></label>
-      ${q.subs.length
-        ? `<span class="subs">${q.subs.map((s, k) => `<label>${s.letter} <input type="number" min="0" step="0.5" data-e="sp" data-i="${i}" data-k="${k}" value="${s.pts ?? ""}" placeholder="נק׳"></label>`).join("")}</span>`
-        : `<label>נקודות <input type="number" min="0" step="0.5" data-e="pts" data-i="${i}" value="${q.pts ?? ""}"></label>`}
-      <span class="bsum">= ${fmt(sum)} נק׳</span>
-      <button class="mini add" type="button" data-epaste="${i}" title="הדבקת טקסט השאלה">📋 הדבקת השאלה</button>
-      <button class="mini" type="button" data-edel="${i}" title="מחיקת שאלה">✕</button>
-      <textarea data-e="text" data-i="${i}" class="${q.showText ? "" : "hidden"}" placeholder="הדביקו כאן את טקסט השאלה (עם הסעיפים והניקוד) – אזהה אותם וימולאו בשורה">${esc(q.text || "")}</textarea></div>`;
+      <label class="bns">סעיפים <select data-e="nsubs" data-i="${i}">${[0,2,3,4,5,6,7,8].map(n => `<option value="${n}"${n === q.subs.length ? " selected" : ""}>${n ? HEB_LETTERS.slice(0, n).split("").join(",") : "בלי"}</option>`).join("")}</select></label>
+      <span class="bsum">= ${fmt(eQSum(q))} נק׳</span>
+      <button class="mini add" type="button" data-epaste="${i}" title="הדבקת טקסט השאלה">📋</button>
+      <button class="mini" type="button" data-edel="${i}" title="מחיקת שאלה">✕</button></div>`;
+    if (q.subs.length){
+      if (q.stem) h += `<div class="bstem">${esc(q.stem)}</div>`;
+      q.subs.forEach((sb, k) => h += `<div class="bline"><span class="bl">${esc(sb.letter)}.</span><span class="btxt">${esc(sb.full || sb.desc || "") || '<i class="muted">(בלי טקסט)</i>'}</span>${ptsIn(sb.pts, `data-e="sp" data-i="${i}" data-k="${k}"`)}</div>`);
+    } else {
+      h += `<div class="bline"><span class="btxt">${esc(q.full || q.desc || "") || '<i class="muted">(בלי טקסט)</i>'}</span>${ptsIn(q.pts, `data-e="pts" data-i="${i}"`)}</div>`;
+    }
+    h += `<textarea data-e="text" data-i="${i}" class="${q.showText ? "" : "hidden"}" placeholder="הדביקו כאן את טקסט השאלה (עם הסעיפים והניקוד) – אזהה אותם וימולאו בשורה">${esc(q.text || "")}</textarea></div>`;
   });
   $("#bRows").innerHTML = h;
-  const total = eTotal(), ok = Math.abs(total - 100) < 0.01;
-  $("#bTotal").className = "chip " + (ok ? "ok" : "bad");
-  $("#bTotal").innerHTML = `סה״כ: <b>${fmt(total)}</b> / 100${ok ? " ✓" : total < 100 ? ` – חסרות ${fmt(100 - total)}` : ` – ${fmt(total - 100)} יותר מדי`}`;
+  eTotalHtml();
 }
 // live total while typing, full redraw on structural changes
 $("#bRows").addEventListener("input", e => {
@@ -1723,13 +1756,13 @@ $("#bRows").addEventListener("input", e => {
   else if (el.dataset.e === "pts") q.pts = el.value === "" ? null : +el.value;
   else if (el.dataset.e === "q") q.q = el.value.trim();
   else if (el.dataset.e === "text") q.text = el.value;
+  else if (el.dataset.e === "topic"){ q.topic = el.value; return; }
   else return;
   if (el.dataset.e !== "text"){ q.missing = false;
-    const total = eTotal(), ok = Math.abs(total - 100) < 0.01;
-    $("#bTotal").className = "chip " + (ok ? "ok" : "bad");
-    $("#bTotal").innerHTML = `סה״כ: <b>${fmt(total)}</b> / 100${ok ? " ✓" : total < 100 ? ` – חסרות ${fmt(100 - total)}` : ` – ${fmt(total - 100)} יותר מדי`}`;
-    const row = el.closest(".brow"), sum = q.subs.length ? q.subs.reduce((x, s) => x + (+s.pts || 0), 0) : (+q.pts || 0);
-    row.querySelector(".bsum").textContent = `= ${fmt(sum)} נק׳`;
+    if (el.dataset.e === "sp" || el.dataset.e === "pts") el.classList.toggle("empty", el.value === "");
+    eTotalHtml();
+    const row = el.closest(".brow");
+    row.querySelector(".bsum").textContent = `= ${fmt(eQSum(q))} נק׳`;
     // no redraw while typing (it would take the focus away): just update the red marking
     const noPts = q.subs.length ? q.subs.some(s => s.pts == null) : q.pts == null;
     row.classList.toggle("missing", noPts);
@@ -1743,7 +1776,19 @@ $("#bRows").addEventListener("change", e => {
     if (!n){ q.pts = q.subs.reduce((x, s) => x + (+s.pts || 0), 0) || q.pts; q.subs = []; }
     else {
       const old = q.subs, each = !old.length && q.pts ? Math.round(q.pts / n * 2) / 2 : null;
-      q.subs = Array.from({ length:n }, (_, k) => old[k] || { letter:HEB_LETTERS[k], pts:each });
+      // "1) … 2) … 3) …" inside the question text → one text per new sub-item
+      let parts = [];
+      if (!old.length && q.full){
+        const m = q.full.split(/(?:^|\s)(?:\d{1,2}\)|\(\d{1,2})\s*/);
+        if (m.length - 1 >= n){ q.stem = q.stem || m[0].trim(); parts = m.slice(1); }
+        else if (!q.stem) q.stem = q.full;
+      }
+      q.subs = Array.from({ length:n }, (_, k) => old[k] || { letter:HEB_LETTERS[k], pts:each, full:(parts[k] || "").trim(), level:q.level });
+      // a question worth e.g. 16.67 is split exactly (2 decimals, the rest on the last sub-item) so its total doesn't change
+      if (!old.length && q.pts && !Number.isInteger(q.pts * 2)){
+        const e2 = Math.floor(q.pts / n * 100) / 100;
+        q.subs.forEach((sb, k) => sb.pts = k < n - 1 ? e2 : Math.round((q.pts - e2 * (n - 1)) * 100) / 100);
+      }
     }
     q.missing = false; renderEditor();
   }
@@ -1773,15 +1818,16 @@ function editorToItems(){
   const old = state.items, items = [];
   const find = (q, sub) => old.find(it => String(it.q) === q && (it.sub || "") === sub);
   for (const q of eQs){
-    const list = q.subs.length ? q.subs.map(s => ({ sub:s.letter, max:s.pts, desc:s.desc, level:s.level })) : [{ sub:"", max:q.pts, desc:q.desc, level:q.level }];
+    const list = q.subs.length ? q.subs.map(s => ({ sub:s.letter, max:s.pts, desc:s.desc || (s.full || "").slice(0, 80), full:s.full, level:s.level })) : [{ sub:"", max:q.pts, desc:q.desc, full:q.full, level:q.level }];
     for (const x of list){
       const prev = find(q.q, x.sub);
-      items.push({ id: prev ? prev.id : nid(), q:q.q, sub:x.sub, topic: prev ? prev.topic : "",
+      items.push({ id: prev ? prev.id : nid(), q:q.q, sub:x.sub, topic: q.topic != null && q.topic !== "" ? q.topic.trim() : (prev ? prev.topic : ""), full:x.full || "", stem:q.subs.length ? (q.stem || "") : "",
         level: x.level || (prev ? prev.level : (eMode === "new" ? "" : guessLevel(x.desc || ""))),
         max: x.max == null || x.max === "" ? null : +x.max, desc: x.desc || (prev ? prev.desc : "") });
     }
   }
   state.items = items;
+  if (items.some(i => i.topic)) state.showTopic = true;
   const ids = new Set(items.map(i => i.id));
   state.students.forEach(s => { for (const k in s.scores) if (!ids.has(k)) delete s.scores[k]; });
   render(); save();
