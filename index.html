@@ -815,6 +815,20 @@ function decodeText(buf){
 }
 
 /* ---------- step 1 handlers ---------- */
+/* a new test: students saved from an earlier draft in this browser are kept only if the teacher says so */
+function askKeepStudents(){
+  const n = state.students.filter(s => (s.name || "").trim() || (s.sid || "").trim()).length;
+  if (!n) return;
+  const keep = confirm(`בדפדפן הזה שמורה רשימה של ${n} תלמידים מהמיפוי הקודם שעבדתם עליו כאן.\n\nלהשתמש באותה רשימה גם במבחן החדש?\n\nאישור = להשאיר את התלמידים\nביטול = להתחיל עם 40 שורות ריקות`);
+  if (!keep){
+    state.students = blankStudents(DEFAULT_ROWS);
+    $("#stuText").value = "";
+    setMsg("#stuMsg", "info", DEFAULT_ROWS_NOTE);
+  } else {
+    state.students.forEach(s => { s.scores = {}; });
+    setMsg("#stuMsg", "info", `נשארה רשימת ${n} התלמידים מהמיפוי הקודם (בלי הציונים שלהם).`);
+  }
+}
 function applyParsed(res, source){
   if (!res.items.length){
     setMsg("#testMsg", "bad", "לא זיהיתי שאלות. ודאו שכל שאלה מתחילה ב\"שאלה 1\", \"שאלה 2\"… (או \"1.\", \"2.\"), וסעיפים ב\"א.\", \"ב.\". אפשר גם להדביק את הטקסט ולתקן, או לבנות מיפוי ריק ידנית.");
@@ -901,6 +915,7 @@ async function handleTestFile(file){
     const auto = parseTest(text);
     const fromTable = scoreTableResult(auto);
     const res = fromTable || auto;
+    if (res.items.length) askKeepStudents();
     applyParsed(res, file.name);
     const unsure = Math.abs(sumMax() - 100) > 0.01 || state.items.some(i => i.max == null) || editorFromItems().some(q => q.missing);
     if (unsure && res.items.length) openEditor("fix"); else $("#builder").classList.add("hidden");
@@ -1535,7 +1550,7 @@ const SAMPLE = `מבחן מחצית א' במתמטיקה – כיתה ז'
 א. פשטו את הביטוי 2a + 3b − a + 4b 10 נק'
 ב. הציבו a = −1, b = 2 וחשבו את ערך הביטוי 10 נק'
 בהצלחה!`;
-$("#sampleBtn").onclick = () => { $("#testText").value = SAMPLE; state.title = "מבחן לדוגמה"; applyParsed(parseTest(SAMPLE), ""); };
+$("#sampleBtn").onclick = () => { askKeepStudents(); $("#testText").value = SAMPLE; state.title = "מבחן לדוגמה"; applyParsed(parseTest(SAMPLE), ""); };
 /* ---------- question editor: build a new test, or fix what was detected ----------
    eQs: [{ q, missing, subs:[{ letter, pts }], pts, text }] – a question has either sub-items or its own points */
 let eQs = [], eMode = "new";
@@ -1861,7 +1876,7 @@ $("#resetBtn").onclick = () => {
 
 /* init */
 if (restore()){
-  setMsg("#testMsg", "info", "נטענה הטיוטה האחרונה מהמחשב הזה. אפשר להמשיך לערוך, או להעלות מבחן חדש.");
+  setMsg("#testMsg", "info", "נטענה הטיוטה האחרונה שעבדתם עליה בדפדפן הזה (כולל התלמידים שלה). אפשר להמשיך לערוך, להעלות מבחן חדש, או ללחוץ «התחלה מחדש» למטה.");
 } else {
   setMsg("#stuMsg", "info", DEFAULT_ROWS_NOTE);
 }
