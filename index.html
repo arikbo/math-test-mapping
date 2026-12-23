@@ -216,11 +216,10 @@ footer{padding-top:18px}
 .insnotes ul{margin:0;padding-inline-start:18px;font-size:14px;line-height:1.55}.insnotes p{margin:0;font-size:14px}
 .insnotes{background:#FFF8E6!important}
 .ovpages{display:flex;gap:16px;overflow-x:auto;padding:6px 2px 12px;scroll-snap-type:x proximity}
-.ovpage{position:relative;flex:0 0 min(440px,86vw);margin:0;scroll-snap-align:start;background:#fff;border:1px solid #d8d2c8;box-shadow:0 8px 22px #2B2D4222;border-radius:6px;overflow:hidden}
+.ovpage{position:relative;flex:0 0 min(440px,100%);margin:0;scroll-snap-align:start;background:#fff;border:1px solid #d8d2c8;box-shadow:0 8px 22px #2B2D4222;border-radius:6px;overflow:hidden}
 .ovpage img{display:block;width:100%}
 .ovdoc{transform-origin:top left;direction:rtl;position:absolute;top:0;left:0;pointer-events:none;overflow:hidden;background:#fff}
 .ovdoc section.docx{margin:0!important;box-shadow:none!important}
-.ovpage:has(.ovdoc){flex-basis:440px}
 #docxHost{position:absolute;left:-99999px;top:0;width:1000px;visibility:hidden}
 .ovpage figcaption{position:absolute;bottom:4px;inset-inline-start:8px;font-size:12px;color:#777;background:#fffd;padding:0 6px;border-radius:8px}
 .ovbox{position:absolute;inset-inline:1.5%;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 9%,transparent);border-radius:8px;cursor:pointer;padding:0;font:inherit;transition:background .15s}
@@ -234,6 +233,8 @@ footer{padding-top:18px}
 .ovsubs{display:flex;flex-wrap:wrap;gap:6px 12px}.ovsubs label{font-weight:700}.ovsubs input{width:64px;flex:none}
 .ovpop-f{display:flex;justify-content:flex-end}
 .brow select[data-e=nsubs]{min-width:120px}
+.ovmode{clear:both;margin-top:8px;background:#2C7673;color:#fff;border-radius:10px;padding:8px 12px;font-weight:600}
+.ovnote{clear:both;margin-top:8px;background:#EAF4F1;border:1px solid #9cc7bd;border-radius:10px;padding:7px 12px}
 .ovhead{position:relative}.ovhead #ovAddBtn,.ovhead #ovEditBtn{float:left;margin-inline-start:10px}
 .edpaper{max-width:860px;margin:14px auto 0;background:#fff;border:1px solid #d8d2c8;box-shadow:0 10px 30px #2B2D4222;border-radius:6px;padding:26px 30px}
 .edpaper section.docx{padding:0!important;margin:0!important;width:auto!important;min-height:0!important;box-shadow:none!important;background:transparent!important;display:block!important}
@@ -545,7 +546,7 @@ footer{padding-top:18px}
   <div class="msg" id="expMsg"></div>
 </section>
 </main>
-<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 22.12.26-ר</span></footer>
+<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 23.12.26-א</span></footer>
 
 <script>
 "use strict";
@@ -666,7 +667,7 @@ function unreverse(l){
   l = l.replace(/^(.*\S)\s+\.([א-ת])$/, "$2. $1");
   return l.replace(/\s+/g, " ").trim();
 }
-function parseTest(raw){
+function parseTest(raw, info){
   let lines = normalize(raw).split(/\r?\n/).map(l => l.trim());
   // "10" + "נק'" split over two lines/cells → "10 נק'"
   const merged = [], rowOf = [];           // rowOf: the row of the file each line came from (for the pictures of the questions)
@@ -687,7 +688,34 @@ function parseTest(raw){
   const bareMode = !wordMode && bareRun >= 2 && bareRun >= anyRun;
   // when "1." "2." "3." (with a dot) explain the whole run, a number without a dot is not a question: it is a points box, an answer, a page number
   const needDot = !wordMode && seqLen(l => l.match(DOT_HEAD_RE)) >= Math.max(2, anyRun);
-  const headerOf = (line, expected) => {
+  // A test laid out as a table: the question numbers stand in a column of their own (each number a piece by itself, at the same
+  // place across the page). Then the column decides what a question is, not the order of the numbers: a number inside an
+  // exercise or a page number is somewhere else on the page, a jump in the numbering (8 → 12) is still a question,
+  // and so is a row whose number is missing (only its dot is there) when a points box stands beside it.
+  const inf = li => (info && info[rowOf[li]]) || null;
+  // ("7." may be stored the way it looks on a right-to-left page: ".7")
+  const numCell = f => f && !f.box && f.xr != null && (f.gap == null || f.gap > 0.02) && /^(\d{1,2}\s*[.)]?|\.\d{1,2})$/.test(f.first || "") ? +f.first.match(/\d+/)[0] : null;
+  let col = null;
+  if (info && !wordMode){
+    const cand = lines.map((l, li) => ({ n: numCell(inf(li)), f: inf(li) })).filter(c => c.n != null);
+    for (const c of cand){
+      const mem = cand.filter(o => Math.abs(o.f.xr - c.f.xr) <= 0.03); let n = 1; for (const o of mem) if (o.n === n) n++;
+      const xr = mem.reduce((a, o) => a + o.f.xr, 0) / mem.length;
+      if (n - 1 >= 3 && (!col || n - 1 > col.run || (n - 1 === col.run && xr > col.xr))) col = { run: n - 1, xr };
+    }
+  }
+  const jumps = [];
+  const headerOf = (line, expected, li) => {
+    if (col && !/^\**\s*(שאלת|שאלה) בונוס/.test(line)){
+      const f = inf(li); if (!f || f.box || f.xr == null || Math.abs(f.xr - col.xr) > 0.03) return null;
+      const n = numCell(f);
+      if (n != null){
+        if (!(n === expected || (expected > 1 && n > expected && n <= expected + 15))) return null;
+        return { num: n, rest: line.replace(/^\s*\.?\d{1,2}\s*[.)]?\s*/, ""), jump: n !== expected };
+      }
+      if (/^[.·•]$/.test((f.first || "").trim()) && line.length <= 2 && expected > 1 && inf(li + 1) && inf(li + 1).box) return { num: expected, rest: "", noNum: true };
+      // (a number written together with its text, at the same place on the page, is read the usual way below)
+    }
     if (wordMode){
       if (/^\**\s*(שאלת|שאלה) בונוס/.test(line)) return { num: "בונוס", rest: line.replace(/^\**\s*(שאלת|שאלה) בונוס\s*:?\s*/, "") };
       const m = line.match(Q_RE) || line.match(Q_RE_HEB);
@@ -727,9 +755,9 @@ function parseTest(raw){
   for (let li = 0; li < lines.length; li++){
     const line = lines[li];
     if (STOP_RE.test(line) && qs.length) break;
-    const h = headerOf(line, qs.length ? (+q.num + 1) : 1);
+    const h = headerOf(line, qs.length ? (+q.num + 1) : 1, li);
     // a points box printed just above the next question's number ("6 נק'" then "5 מצא את…") belongs to that question
-    if (!h && ONLY_PTS_RE.test(line) && lines[li + 1] && headerOf(lines[li + 1], qs.length ? (+q.num + 1) : 1) && findPoints(lines[li + 1]) == null
+    if (!h && ONLY_PTS_RE.test(line) && lines[li + 1] && headerOf(lines[li + 1], qs.length ? (+q.num + 1) : 1, li + 1) && findPoints(lines[li + 1]) == null
       // (only in tests numbered "1", "2"…: under a "שאלה 3" title the points come after it, and a points line above it closes the sub-item before)
       && !wordMode && (!q || q.points != null || q.subs.some(x => x.points != null))){ carryPts = findPoints(line); carryRow = rowOf[li]; continue; }
     if (h){
@@ -737,6 +765,8 @@ function parseTest(raw){
       // "שאלה 1 – פונקציות וגרפים": a short title after a dash is the question's topic
       const tm = /^\S+\s*\S*\s*[–—-]\s*\S/.test(stripPoints(line)) ? stripPoints(h.rest).match(/^\s*[–—-]?\s*([^.?!:]{2,40}?)\s*$/) : null;
       if (tm && !/[\d=]/.test(tm[1]) && !STRONG_SUB_RE.test(tm[1])){ q.topic = tm[1].trim(); q.text = [""]; }
+      if (h.jump) jumps.push(`אחרי שאלה ${qs[qs.length - 1].num} המספור במבחן קופץ ל-${h.num}.`);
+      if (h.noNum) jumps.push(`אחרי שאלה ${qs[qs.length - 1].num} יש שאלה בלי מספר: קראתי אותה כשאלה ${h.num}.`);
       qs.push(q); sub = null; carryPts = null; carryRow = null;
       const hs = h.rest.match(STRONG_SUB_RE);
       if (hs && hs[1] === "א" && hs[2]){ q.text = [""]; q.points = null; newSubs(hs[1], h.rest, hs[2]); }
@@ -779,6 +809,8 @@ function parseTest(raw){
     (sub ? sub.text : q.text).push(stripPoints(line));
   }
   for (const qq of qs){
+    // several points boxes down the question, one beside each sub-item: the first box is the first sub-item's, not the question's total
+    if (qq.points != null && qq.subs.length >= 2 && qq.subs[0].points == null && qq.subs.slice(1).every(x => x.points != null) && qq.subs.slice(1).reduce((a, x) => a + x.points, 0) >= qq.points){ qq.subs[0].points = qq.points; qq.points = null; }
     // multiple-choice options (short, no points, or the question says "circle the right answer") are not sub-items
     const qText = qq.text.join(" ");
     const isMC = /(הקיפו|הקף|סמנו|בחרו|בחר).{0,25}(התשובה|הנכונ)/.test(qText);
@@ -799,6 +831,7 @@ function parseTest(raw){
   const res = toItems(qs);
   res.choice = detectChoice(lines.join("\n"));
   res.headRows = Object.fromEntries(qs.map(z => [z.num, z.row]));
+  res.warnings.unshift(...jumps);
   return res;
 }
 /* "יש לענות על 6 שאלות" / "ענו על 5 מתוך 7" + "5 נקודות בונוס" → a choice test */
@@ -1020,6 +1053,7 @@ let headRows = {}, rawLines = [];         // question number → the row of the 
 let docTables = [], docPdfRows = null;   // structure of the last uploaded file, for the score table
 const isImg = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|bmp|gif)$/i.test(f.name);
 const prog = t => setMsg("#testMsg", "info", '<span class="spinner"></span> ' + t);
+const rowsText = rows => rows.map(r => r.meta && r.meta.skip ? "" : r.map(c => c.s).join(" ").replace(/[\r\n]+/g, " ")).join("\n");
 async function fileToText(file, all){
   const name = file.name.toLowerCase();
   docTables = []; docPdfRows = null;
@@ -1029,7 +1063,7 @@ async function fileToText(file, all){
     pageCache = {}; pageMode = "img";
     for (let i = 0; i < files.length; i++) pageCache[i + 1] = { c: await imgCanvas(files[i]) };
     docPdfRows = await ocrRows(files.length);
-    return docPdfRows.map(r => r.map(c => c.s).join(" ")).join("\n");
+    return rowsText(docPdfRows);
   }
   if (name.endsWith(".docx")){
     const buf = await file.arrayBuffer();
@@ -1058,7 +1092,7 @@ async function fileToText(file, all){
       }
       docPdfRows = await ocrRows(pdfDoc.numPages);
     }
-    return docPdfRows.map(r => r.map(c => c.s).join(" ")).join("\n");
+    return rowsText(docPdfRows);
   }
   return decodeText(await file.arrayBuffer());
 }
@@ -1103,12 +1137,39 @@ async function ocrRows(nPages){
       for (const rw of rows){
         const parts = rw.parts.sort((a, b) => b.x1 - a.x1);
         const row = parts.map(q => ({ x0:q.x0, x1:q.x1, h:rw.h, s:q.s }));
-        row.meta = { page:p, px:true, top:rw.top, h:rw.h };
+        row.meta = { page:p, px:true, top:rw.top, h:rw.h, xr: parts[0].x1 / pageCache[p].c.width, first: String(parts[0].s || "").trim(), gap: parts[1] ? (parts[0].x0 - parts[1].x1) / pageCache[p].c.width : null };
         out.push(row);
       }
     }
   } finally { await worker.terminate(); }
   return out;
+}
+/* where to cut above a question: on the table line right above its first row when there is one, otherwise a little above the text */
+const dark = (d, k) => d[k] + d[k + 1] + d[k + 2] < 555;
+function ruleAbove(c, yText, up){
+  const y0 = Math.max(0, Math.round(yText - up)), hTop = Math.round(yText) - y0, h = Math.min(c.height - y0, hTop + 14); if (hTop < 3) return null;
+  const x0 = Math.round(c.width * 0.03), w = Math.round(c.width * 0.94), d = c.getContext("2d", { willReadFrequently:true }).getImageData(x0, y0, w, h).data;
+  const vert = (xa, ya, yb) => { let best = 0; for (let x = Math.max(0, xa - 2); x <= Math.min(w - 1, xa + 2); x++){ let n = 0; for (let y = Math.max(0, ya); y <= Math.min(h - 1, yb); y++) if (dark(d, (y * w + x) * 4)) n++; best = Math.max(best, n); } return best; };
+  for (let y = hTop - 1; y >= 0; y--){
+    let run = 0, best = 0, end = 0; for (let x = 0; x < w; x++){ if (dark(d, (y * w + x) * 4)){ if (++run > best){ best = run; end = x; } } else run = 0; }
+    if (best <= w * 0.3) continue;
+    const xa = end - best + 1, xb = end;
+    // a border of a box has a side going down from one of its ends; a long answer line ("______") has none
+    if (Math.max(vert(xa, y + 3, y + 11), vert(xb, y + 3, y + 11)) < 7) continue;
+    // a line that the question above shares (its sides reach it from above) stays in that question's picture as well
+    const shared = y >= 9 && Math.max(vert(xa, y - 9, y - 3), vert(xb, y - 9, y - 3)) >= 5;
+    return { y: y0 + y, shared };
+  }
+  return null;
+}
+/* is there anything of a question in this strip, apart from the lines of a table (its borders)? */
+function hasContent(c){
+  const w = c.width, h = c.height; if (w < 4 || h < 4) return false;
+  const d = c.getContext("2d", { willReadFrequently:true }).getImageData(0, 0, w, h).data, colN = new Uint16Array(w), rowRule = new Uint8Array(h);
+  for (let y = 0; y < h; y++){ let run = 0, best = 0; for (let x = 0; x < w; x++){ if (dark(d, (y * w + x) * 4)){ colN[x]++; if (++run > best) best = run; } else run = 0; } if (best > w * 0.3) rowRule[y] = 1; }
+  let n = 0;
+  for (let y = 0; y < h; y++){ if (rowRule[y] || (y && rowRule[y - 1]) || (y + 1 < h && rowRule[y + 1])) continue; for (let x = 0; x < w; x++) if (colN[x] < h * 0.6 && dark(d, (y * w + x) * 4) && ++n > 60) return true; }
+  return false;
 }
 function hasInk(c){
   const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0;
@@ -1288,38 +1349,36 @@ async function buildShots(){
   }
   if (!starts.length) return;
   const lastPage = Math.max(...docPdfRows.filter(r => r.meta).map(r => r.meta.page));
-  // where to cut above a question: on the table line right above its first row when there is one, otherwise a little above the text
-  const dark = (d, k) => d[k] + d[k + 1] + d[k + 2] < 555;
-  const ruleAbove = (c, yText, up) => {
-    const y0 = Math.max(0, Math.round(yText - up)), hTop = Math.round(yText) - y0, h = Math.min(c.height - y0, hTop + 14); if (hTop < 3) return null;
-    const x0 = Math.round(c.width * 0.03), w = Math.round(c.width * 0.94), d = c.getContext("2d", { willReadFrequently:true }).getImageData(x0, y0, w, h).data;
-    const vert = (xa, ya, yb) => { let best = 0; for (let x = Math.max(0, xa - 2); x <= Math.min(w - 1, xa + 2); x++){ let n = 0; for (let y = Math.max(0, ya); y <= Math.min(h - 1, yb); y++) if (dark(d, (y * w + x) * 4)) n++; best = Math.max(best, n); } return best; };
-    for (let y = hTop - 1; y >= 0; y--){
-      let run = 0, best = 0, end = 0; for (let x = 0; x < w; x++){ if (dark(d, (y * w + x) * 4)){ if (++run > best){ best = run; end = x; } } else run = 0; }
-      if (best <= w * 0.3) continue;
-      const xa = end - best + 1, xb = end;
-      // a border of a box has a side going down from one of its ends; a long answer line ("______") has none
-      if (Math.max(vert(xa, y + 3, y + 11), vert(xb, y + 3, y + 11)) < 7) continue;
-      // a line that the question above shares (its sides reach it from above) stays in that question's picture as well
-      const shared = y >= 9 && Math.max(vert(xa, y - 9, y - 3), vert(xb, y - 9, y - 3)) >= 5;
-      return { y: y0 + y, shared };
-    }
-    return null;
-  };
-  const cuts = [];
+  const cuts = [], onPage = {};
+  docPdfRows.forEach(r => { if (r.meta) (onPage[r.meta.page] = onPage[r.meta.page] || []).push(r.meta); });
   for (const a of starts){
-    const pg = await pageOf(a.meta.page), m = a.meta, hpx = m.px ? m.h : m.h * (pg.vp ? pg.vp.scale : 1.6);
+    const pg = await pageOf(a.meta.page), m = a.meta, sc = pg.vp ? pg.vp.scale : 1.6, hpx = m.px ? m.h : m.h * sc;
     const yText = m.px ? m.top : pg.vp.convertToViewportPoint(0, m.top)[1];
-    const rule = ruleAbove(pg.c, yText + 1, Math.max(14, 1.9 * hpx));
+    // the table line is looked for in the empty space between the question's first line and the text above it
+    // (a tall table row leaves room between its top line and its text)
+    let gap = 8 * hpx;
+    for (const o of onPage[m.page]){ if (o === m) continue; const g = m.px ? m.top - (o.top + o.h) : ((o.top - o.h) - m.top) * sc; if (g > -0.2 * hpx && g < gap) gap = Math.max(0, g); }
+    const rule = ruleAbove(pg.c, yText + 1, Math.max(14, 1.9 * hpx, gap));
     const lead = m.px ? 0.52 : 1.3;
     cuts.push(rule ? { top: Math.max(0, rule.y - 1), end: rule.shared ? rule.y + 3 : rule.y - 3, rule:true } : { top: Math.max(0, yText - lead * hpx), end: Math.max(0, yText - (lead - (m.px ? 0.04 : 0.1)) * hpx) });
+  }
+  // the page ends above its running footer ("עמ' 3"), so the footer is not part of the last question on the page
+  const pageEnd = {};
+  for (let p = 1; p <= lastPage; p++){
+    const pg = await pageOf(p); let e = pg.c.height * 0.96;
+    for (const o of onPage[p] || []) if (o.skip && !o.px && o.top / (o.ph || 842) < 0.09){
+      // above the footer's own frame when it has one (the line the question's table shares with it stays with the question)
+      const yT = pg.vp.convertToViewportPoint(0, o.top)[1], hp = o.h * pg.vp.scale, rule = ruleAbove(pg.c, yT + 1, 2.2 * hp);
+      e = Math.min(e, rule ? (rule.shared ? rule.y + 3 : rule.y - 2) : yT - 0.5 * hp);
+    }
+    pageEnd[p] = e;
   }
   const boxes = {};
   for (let i = 0; i < starts.length; i++){
     const a = starts[i], b = starts[i + 1];
     const pg = await pageOf(a.meta.page), c = pg.c;
     const top = cuts[i].top;
-    let bottom = b && b.meta.page === a.meta.page ? cuts[i + 1].end : c.height * 0.96;
+    let bottom = b && b.meta.page === a.meta.page ? cuts[i + 1].end : pageEnd[a.meta.page];
     bottom = Math.min(c.height, Math.max(bottom, top + 40));
     const out = document.createElement("canvas"); out.width = c.width; out.height = Math.round(bottom - top);
     out.getContext("2d").drawImage(c, 0, top, c.width, out.height, 0, 0, c.width, out.height);
@@ -1331,11 +1390,11 @@ async function buildShots(){
     const endPage = b ? b.meta.page : lastPage;
     for (let p2 = a.meta.page + 1; p2 <= endPage; p2++){
       const pg2 = await pageOf(p2);
-      const bot2 = b && b.meta.page === p2 ? cuts[i + 1].end : pg2.c.height * 0.96;
+      const bot2 = b && b.meta.page === p2 ? cuts[i + 1].end : pageEnd[p2];
       if (bot2 > pg2.c.height * 0.08){
         const y0 = pg2.c.height * 0.03, o2 = document.createElement("canvas"); o2.width = pg2.c.width; o2.height = Math.round(bot2 - y0);
         o2.getContext("2d").drawImage(pg2.c, 0, y0, o2.width, o2.height, 0, 0, o2.width, o2.height);
-        if (!hasInk(o2)) continue;                       // the next question opens the page: nothing of this one is on it
+        if (!hasContent(o2)) continue;                   // the next question opens the page: nothing of this one is on it (table lines do not count)
         (boxes[p2] = boxes[p2] || []).push({ q:a.q, top:0.03, h: bot2 / pg2.c.height - 0.03, cont:true });
         qCrops[a.q].push(trimCanvas(o2));
       }
@@ -1376,13 +1435,13 @@ function renderOverview(){
   const topics = new Set(state.items.map(i => i.topic).filter(Boolean));
   const total = sumMax(), ok = Math.abs(total - 100) < 0.01;
   let nBox = 0;
-  let h = `<div class="ovhead"><button type="button" class="btn primary" id="ovEditBtn">✏️ עריכת המבחן</button><button type="button" class="btn${ovAdd ? " primary" : ""}" id="ovAddBtn">${ovAdd ? "לחצו על הדף, במקום שבו השאלה מתחילה" : "＋ חסרה שאלה? מסמנים אותה על הדף"}</button><h3>כך קראתי את המבחן</h3><p class="legend" style="margin:0">כל שאלה מסומנת על הדף עצמו, עם הניקוד והנושא שזיהיתי. לוחצים על שאלה, ומתקנים במקום: נושא, סעיפים וניקוד.</p></div>
+  let h = `<div class="ovhead"><button type="button" class="btn primary" id="ovEditBtn">✏️ עריכת המבחן</button><button type="button" class="btn${ovAdd ? " primary" : ""}" id="ovAddBtn">${ovAdd ? "✓ סיום הסימון" : "✂ פיצול שאלה / שאלה חסרה"}</button><h3>כך קראתי את המבחן</h3><p class="legend" style="margin:0">כל שאלה מסומנת על הדף עצמו, עם הניקוד והנושא שזיהיתי. לוחצים על שאלה, ומתקנים במקום: נושא, סעיפים וניקוד. שתי שאלות שנקראו כאחת? "פיצול שאלה", ואז מסמנים על הדף איפה השנייה מתחילה.</p>${ovAdd ? `<div class="ovmode">✂ מסמנים על הדף כל מקום שבו <b>מתחילה שאלה</b> (אפשר כמה, אחד אחרי השני). בתוך שאלה קיימת זה מפצל אותה; במקום ריק זה מוסיף שאלה.</div>` : ""}${ovNote ? `<div class="ovnote">${esc(ovNote)}</div>` : ""}</div>
   <div class="ovstats"><div><b>${qs.length}</b><span>שאלות</span></div><div><b>${state.items.length}</b><span>סעיפים לניקוד</span></div><div class="${ok ? "good" : "warn"}"><b>${fmt(total)}</b><span>נקודות${ok ? " ✓" : ""}</span></div><div><b>${topics.size}</b><span>נושאים</span></div><div><b>${pageViews.length}</b><span>עמודים</span></div></div>
   ${insightsHtml()}
   <div class="ovpages">`;
   for (const pv of pageViews){
     h += pv.html
-      ? `<figure class="ovpage" data-pg="${pv.page}" style="height:${Math.round(pv.h * 440 / pv.w)}px"><div class="ovdoc" style="width:${pv.w}px;height:${pv.h}px;transform:scale(${(440 / pv.w).toFixed(4)})">${pv.html}</div>`
+      ? `<figure class="ovpage" data-pg="${pv.page}" data-w="${pv.w}" data-h="${pv.h}" style="height:${Math.round(pv.h * 440 / pv.w)}px"><div class="ovdoc" style="width:${pv.w}px;height:${pv.h}px;transform:scale(${(440 / pv.w).toFixed(4)})">${pv.html}</div>`
       : `<figure class="ovpage" data-pg="${pv.page}"><img src="${pv.src}" alt="עמוד ${pv.page} של המבחן">`;
     for (const b of pv.boxes){
       const e = by[b.q]; if (!e) continue; nBox++;
@@ -1397,6 +1456,7 @@ function renderOverview(){
   el.innerHTML = h + "</div>";
   el.classList.remove("hidden");
   if (keep) el.querySelector(".ovpages").scrollLeft = keep;
+  fitDocPages();
   el.classList.toggle("adding", ovAdd);
   if (ovFresh){
     // first look at a new test: a scan line runs down each page, the questions light up one by one, the numbers count up
@@ -1420,9 +1480,15 @@ async function pdfRows(buf){
   const out = [];
   for (let p = 1; p <= pdf.numPages; p++){
     const page = await pdf.getPage(p);
-    const tc = await page.getTextContent();
+    const tc = await page.getTextContent(), vp1 = page.getViewport({ scale: 1 }), PW = vp1.width || 595, PH = vp1.height || 842;
     const rows = new Map();
     const items = tc.items.filter(it => it.str && it.str.trim()).map(it => ({ y: it.transform[5], x0: it.transform[4], x1: it.transform[4] + (it.width || 0), h: it.height || 10, s: it.str }));
+    // a small raised digit right after a piece of an exercise is its power: "(4x + 1)" "2" → "(4x + 1)²"
+    for (const e of items){
+      if (!/^\s*\d\s*$/.test(e.s)) continue;
+      const b = items.filter(o => o !== e && !o.sup && e.h < o.h * 0.85 && e.y - o.y > 0.15 * o.h && e.y - o.y < 0.75 * o.h && e.x0 - o.x1 > -1.5 && e.x0 - o.x1 < 0.5 * o.h).sort((a, c) => (e.x0 - a.x1) - (e.x0 - c.x1))[0];
+      if (b){ b.s = b.s.replace(/\s+$/, "") + "⁰¹²³⁴⁵⁶⁷⁸⁹"[+e.s.trim()]; b.x1 = Math.max(b.x1, e.x1); e.used = e.sup = true; }
+    }
     // a points box: the number on one line and "נק'" right under it ("8" / "נק'") → one line "8 נק'" in the number's row
     for (const nq of items.filter(it => /^\s*(נק['׳’‘`´]?\.?|נקודות)\s*$/.test(it.s))){
       // only a box of its own: nothing else on that line next to the "נק'"
@@ -1436,17 +1502,49 @@ async function pdfRows(buf){
       num.used = nq.used = true;
       items.push({ y: num.y - 1.5, x0: nq.x0, x1: nq.x1, h: nq.h, s: num.s.trim() + " נק'", pts: true });
     }
+    // …or side by side on one line ("9" "נק'"), or in one piece ("8נק'"): a points box of its own, as long as no word of a sentence touches it
+    // (an answer line "______" that runs up to the box does not count)
+    const sameLine = (a, b) => Math.abs(a.y - b.y) < 0.45 * Math.max(a.h, b.h, 8), gapX = (a, b) => Math.max(a.x0 - b.x1, b.x0 - a.x1);
+    for (const nq of items.filter(it => !it.used && !it.pts && /^\s*(\d{1,3}(?:\.\d+)?)?\s*(נק['׳’‘`´]?\.?|נקודות)\s*$/.test(it.s))){
+      const near = Math.max(6, 0.6 * nq.h), parts = [nq];
+      let val = (nq.s.match(/\d+(?:\.\d+)?/) || [null])[0];
+      if (val == null){
+        const num = items.filter(it => !it.used && it !== nq && /^\s*\d{1,3}(\.\d+)?\s*$/.test(it.s) && sameLine(it, nq) && gapX(it, nq) < 1.6 * Math.max(nq.h, 8)).sort((a, b) => gapX(a, nq) - gapX(b, nq))[0];
+        if (!num) continue;
+        val = num.s.trim(); parts.push(num);
+      }
+      if (items.some(o => !parts.includes(o) && !o.used && !/^[\s_.…]+$/.test(o.s) && parts.some(i => Math.abs(o.y - i.y) < 2.5 && gapX(o, i) < near))) continue;
+      parts.forEach(x => x.used = true);
+      // the box goes right after the line it stands on (the question's first line, or the sub-item's)
+      const mate = items.find(o => !o.used && !o.pts && sameLine(o, nq));
+      items.push({ y: mate ? mate.y : nq.y, x0: Math.min(...parts.map(x => x.x0)), x1: Math.max(...parts.map(x => x.x1)), h: nq.h, s: val + " נק'", pts: true });
+    }
     for (const it of items){
       if (it.used) continue;
       const y = it.pts ? Math.round(it.y / 3) * 3 - 1 : Math.round(it.y / 3) * 3;
       if (!rows.has(y)) rows.set(y, []);
-      rows.get(y).push({ x0: it.x0, x1: it.x1, h: it.h, s: it.s, y: it.y });
+      rows.get(y).push({ x0: it.x0, x1: it.x1, h: it.h, s: it.s, y: it.y, pts: !!it.pts });
     }
     [...rows.entries()].sort((a, b) => b[0] - a[0]).forEach(([, arr]) => {
+      const box = arr.every(a => a.pts);
       const r = fixPdfRow(pdfRowSegments(arr));
-      r.meta = { page: p, top: Math.max(...arr.map(a => a.y + a.h)), h: Math.max(...arr.map(a => a.h)) };   // PDF units, from the bottom
+      r.meta = { page: p, top: Math.max(...arr.map(a => a.y + a.h)), h: Math.max(...arr.map(a => a.h)), ph: PH, box };   // PDF units, from the bottom
+      // the piece at the right end of the row, and how far the next piece is: a question number standing in a column of its own
+      const right = r.reduce((a, c) => !a || c.x1 > a.x1 ? c : a, null), nxt = right && r.filter(c => c !== right).reduce((a, c) => !a || c.x1 > a.x1 ? c : a, null);
+      if (right){ r.meta.xr = right.x1 / PW; r.meta.first = String(right.s || "").trim(); r.meta.gap = nxt ? (right.x0 - nxt.x1) / PW : null; }
       out.push(r);
     });
+  }
+  // running titles and page numbers ("עמ' 3"): the same short line, at the same height, at the top or bottom of most pages
+  if (pdf.numPages >= 3){
+    const by = new Map();
+    for (const r of out){
+      const f = r.meta.top / r.meta.ph; if ((f > 0.09 && f < 0.94) || r.meta.box) continue;
+      const t = r.map(c => c.s).join(" ").replace(/\d+/g, "#").replace(/\s+/g, " ").trim(); if (t.length > 30) continue;
+      if (f >= 0.94 && /#/.test(t)) continue;              // a number at the top of every page may be the question's number: page numbers are taken only from the bottom
+      const k = Math.round(r.meta.top / 6) + "|" + t; if (!by.has(k)) by.set(k, []); by.get(k).push(r);
+    }
+    by.forEach(rs => { if (new Set(rs.map(r => r.meta.page)).size >= Math.max(3, Math.ceil(pdf.numPages * 0.6))) rs.forEach(r => r.meta.skip = true); });
   }
   // some PDFs store Hebrew in visual (reversed) order: final letters then sit at the start of words
   const all = out.flat().map(c => c.s).join(" ");
@@ -1842,11 +1940,11 @@ async function handleTestFile(file, all){
     $("#picWordRow").classList.add("hidden");
     pdfDoc = null; qShots = {}; docZip = null; docImgs = []; qImgs = {}; pageCache = {}; pageMode = ""; pageViews = []; renderOverview();
     $("#wiz").classList.add("hidden");
-    ovFresh = true; ovAdd = false; ovOpen = null; docBlocks = null; ED = null; $("#testEd").classList.add("hidden");
+    ovFresh = true; ovAdd = false; ovOpen = null; ovNote = ""; docBlocks = null; ED = null; $("#testEd").classList.add("hidden");
     const text = await fileToText(file, all);
     prog("מזהה שאלות, סעיפים, ניקוד ונושאים…");
     $("#testText").value = text.trim();
-    const auto = parseTest(text);
+    const auto = parseTest(text, docPdfRows ? docPdfRows.map(r => r.meta || null) : null);
     headRows = auto.headRows || {}; rawLines = normalize(text).split(/\r?\n/);
     const fromTable = scoreTableResult(auto);
     const res = fromTable || auto;
@@ -2715,42 +2813,125 @@ function editorToItems(){
 $("#openEditorBtn").onclick = () => openEditor("fix");
 /* fixing a question right on the page: topic, sub-items and points in a small card over the test */
 let ovOpen = null, ovAdd = false, ovFresh = false;
-/* a question the site missed: the teacher clicks where it starts, on the page itself */
-function ovAddQuestionAt(fig, yFrac){
+// a Word page is drawn at its real size and shrunk to the width the screen gives it (a phone is narrower than a computer)
+function fitDocPages(){
+  document.querySelectorAll("#overview .ovpage[data-w]").forEach(f => {
+    const w = f.clientWidth || 440, k = w / +f.dataset.w, d = f.querySelector(".ovdoc");
+    f.style.height = Math.round(+f.dataset.h * k) + "px"; if (d) d.style.transform = `scale(${k.toFixed(4)})`;
+  });
+}
+addEventListener("resize", () => { clearTimeout(fitDocPages.t); fitDocPages.t = setTimeout(fitDocPages, 150); });
+/* ---------- the page is the truth: a question is a region on the pages. The teacher marks where a question starts
+   (one the site missed, or one that got swallowed by the question above), and the reading, the numbering and the pictures follow. ---------- */
+let ovNote = "";
+// where a row of the file sits: page + how far down the page (0–1), by the middle of the line
+function rowPos(r){
+  const m = r.meta; if (!m || m.skip) return null;
+  if (m.px){ const c = pageCache[m.page] && pageCache[m.page].c; return c ? m.page + Math.min(0.999, (m.top + m.h / 2) / c.height) : null; }
+  return m.page + Math.min(0.999, Math.max(0, 1 - (m.top - m.h / 2) / (m.ph || 842)));
+}
+const qStartList = () => pageViews.flatMap(pv => pv.boxes.filter(b => !b.cont).map(b => ({ q:b.q, pos: pv.page + b.top }))).sort((a, b) => a.pos - b.pos);
+// the lines of the file that fall inside a question's region
+function bandText(q){
+  if (!docPdfRows) return "";
+  const st = qStartList(), i = st.findIndex(x => x.q === q); if (i < 0) return "";
+  const a = st[i].pos, b = i + 1 < st.length ? st[i + 1].pos : Infinity;
+  return docPdfRows.filter(r => { const p = rowPos(r); return p != null && p >= a && p < b; }).map(r => r.map(c => c.s).join(" ")).join("\n");
+}
+// read one question again from the lines inside its region: points, sub-items, topic
+function rereadQuestion(q){
+  const t = bandText(q).trim(); if (!t) return false;
+  // (a region that opens with its own "שאלה N" title is read as it is; any other gets a title, so all of it is one question)
+  const res = parseTest(Q_RE.test(unreverse(normalize(t.split("\n")[0])).trim()) ? t : "שאלה 1\n" + t);
+  const its = res.items.length ? res.items.filter(x => x.q === res.items[0].q) : []; if (!its.length) return false;
+  const old = state.items.filter(i => String(i.q) === q), at = old.length ? state.items.indexOf(old[0]) : state.items.length;
+  if (res.noPoints){
+    // no points are written inside the region: an existing question keeps its own; a new one, in a test where every question weighs the same, gets that weight
+    if (old.some(i => i.max != null)) return false;
+    const tot = questionGroups().filter(g => String(g.q) !== q && !g.its.some(isBonus) && !g.its.some(i => i.max == null)).map(g => Math.round(g.max * 100) / 100);
+    const same = tot.length >= 2 && tot.every(v => Math.abs(v - tot[0]) < 0.011) ? tot[0] : null;
+    its.forEach((x, k) => x.max = same == null ? null : Math.round((k < its.length - 1 ? Math.floor(same / its.length * 100) / 100 : same - Math.floor(same / its.length * 100) / 100 * (its.length - 1)) * 100) / 100);
+  }
+  const gone = new Set(old.map(i => i.id));
+  state.items = state.items.filter(i => !gone.has(i.id));
+  state.students.forEach(st => gone.forEach(id => delete st.scores[id]));
+  state.items.splice(Math.min(at, state.items.length), 0, ...its.map(x => ({ ...x, id:nid(), q })));
+  return true;
+}
+function renameQ(a, b){
+  state.items.forEach(i => { if (String(i.q) === a) i.q = b; });
+  pageViews.forEach(pv => pv.boxes.forEach(x => { if (x.q === a) x.q = b; }));
+  for (const o of [qShots, qCrops, qImgs, headRows]) if (o && a in o){ o[b] = o[a]; delete o[a]; }
+}
+const hasQ = n => state.items.some(i => String(i.q) === String(n));
+// the pictures of the questions, cut again from the pages by the regions
+async function rebuildCrops(){
+  if (!pageMode || !pageViews.length || pageViews.some(pv => pv.html)) return;
+  const nq = {};
+  for (const pv of pageViews){
+    if (!pv.boxes.length) continue;
+    const c = (await pageOf(pv.page)).c;
+    for (const b of pv.boxes.slice().sort((x, y) => x.top - y.top)){
+      const y0 = Math.round(b.top * c.height), o = document.createElement("canvas"); o.width = c.width; o.height = Math.max(8, Math.min(Math.round(b.h * c.height), c.height - y0));
+      o.getContext("2d").drawImage(c, 0, y0, c.width, o.height, 0, 0, c.width, o.height);
+      (nq[b.q] = nq[b.q] || []).push(trimCanvas(o));
+    }
+  }
+  qCrops = nq; qShots = Object.fromEntries(Object.entries(nq).map(([q, cs]) => [q, cs[0].toDataURL("image/jpeg", 0.8)]));
+}
+/* a question starts here: the teacher taps the page. Inside a question it splits it; in an empty place it adds one. */
+async function ovSplitAt(fig, yFrac){
   const page = +fig.dataset.pg, pv = pageViews.find(p => p.page === page); if (!pv) return;
-  const inside = pv.boxes.filter(b => yFrac > b.top + 0.012 && yFrac < b.top + b.h - 0.012).sort((a, b) => b.top - a.top)[0];
-  // the question just above the click (on this page, or the last one on earlier pages)
-  const before = inside || pv.boxes.filter(b => b.top + b.h <= yFrac + 0.012).sort((a, b) => b.top - a.top)[0]
-    || pageViews.filter(p => p.page < page).flatMap(p => p.boxes).slice(-1)[0];
-  const taken = new Set(state.items.map(i => String(i.q)));
-  let num = before ? +before.q + 1 : 1; while (taken.has(String(num))) num++;
-  const ans = prompt("מספר השאלה שמתחילה כאן:", String(num)); if (ans == null) return;
-  const q = ans.trim(); if (!q) return;
-  if (taken.has(q)){ alert(`שאלה ${q} כבר קיימת. אפשר ללחוץ עליה ולתקן.`); return; }
-  // the page: the question above ends here, the new one runs to where that one used to end (or to the next question)
+  // the cut goes on the table line next to the tap, when there is one
+  let top = yFrac, end = yFrac;
+  if (!pv.html && pageMode){
+    try { const c = (await pageOf(page)).c, rule = ruleAbove(c, yFrac * c.height + 16, 32); if (rule){ top = Math.max(0, rule.y - 1) / c.height; end = (rule.shared ? rule.y + 3 : rule.y - 3) / c.height; } } catch(e){}
+  }
+  if (pv.boxes.some(b => !b.cont && Math.abs(b.top - top) < 0.012)){ ovNote = "כאן כבר מתחילה שאלה. מסמנים מקום אחר, או לוחצים על השאלה כדי לתקן אותה."; renderOverview(); return; }
+  const inside = pv.boxes.filter(b => top > b.top + 0.012 && top < b.top + b.h - 0.012).sort((a, b) => b.top - a.top)[0];
+  // the question just above (on this page, or the last one on the pages before)
+  const before = inside || pv.boxes.filter(b => b.top + b.h <= top + 0.012).sort((a, b) => b.top - a.top)[0]
+    || pageViews.filter(p => p.page < page).flatMap(p => p.boxes.slice().sort((a, b) => a.top - b.top)).slice(-1)[0];
+  let num = 1;
+  if (before){ if (!/^\d+$/.test(before.q)){ ovNote = "אחרי שאלת הבונוס אי אפשר להוסיף שאלה מכאן."; renderOverview(); return; } num = +before.q + 1; }
+  // the questions after it move one number down the line (only as far as the numbers are taken: 3→4, 4→5…)
+  let k = num; while (hasQ(k)) k++;
+  for (let j = k - 1; j >= num; j--) renameQ(String(j), String(j + 1));
+  const q = String(num);
   let bottom;
-  if (inside){ bottom = inside.top + inside.h; inside.h = yFrac - inside.top; }
-  else { const next = pv.boxes.filter(b => b.top > yFrac).sort((a, b) => a.top - b.top)[0]; bottom = next ? next.top : 0.975; }
-  pv.boxes.push({ q, top:yFrac, h:Math.max(0.03, bottom - yFrac) });
-  // continuation boxes of the question above, on later pages, now belong to the new question
+  if (inside){ bottom = inside.top + inside.h; inside.h = Math.max(0.01, end - inside.top); }
+  else { const next = pv.boxes.filter(b => b.top > top).sort((a, b) => a.top - b.top)[0]; bottom = next ? next.top : 0.96; }
+  pv.boxes.push({ q, top, h: Math.max(0.03, bottom - top) });
+  // what the question above had on the following pages now belongs to the new question
   if (inside) pageViews.filter(p => p.page > page).forEach(p => p.boxes.forEach(b => { if (b.q === inside.q && b.cont) b.q = q; }));
   const at = before ? state.items.map(i => String(i.q)).lastIndexOf(String(before.q)) + 1 : 0;
   state.items.splice(at, 0, { id:nid(), q, sub:"", topic:"", level:"", max:null, desc:"", full:"" });
-  ovAdd = false; ovOpen = q; render(); save();
+  // both halves are read again from the lines that are now inside each of them
+  const readNew = rereadQuestion(q), readUp = inside ? rereadQuestion(String(inside.q)) : false;
+  await rebuildCrops();
+  const g = questionGroups().find(x => String(x.q) === q), pts = g && !g.its.some(i => i.max == null) ? fmt(g.max) + " נק׳" : "בלי ניקוד (לוחצים עליה וממלאים)";
+  ovNote = `✓ שאלה ${q} נוספה: ${pts}.` + (inside ? ` ${readUp ? "קראתי מחדש גם את" : "בדקו גם את"} שאלה ${inside.q} שמעליה.` : "") + (k > num ? ` השאלות שאחריה מוספרו מחדש.` : "") + " אפשר לסמן עוד שאלה, או ללחוץ \"סיום\".";
+  ovOpen = null; render(); save();
 }
-function ovRemoveQuestion(qn){
+async function ovRemoveQuestion(qn){
   if (!confirm(`למחוק את שאלה ${qn} מהמיפוי? השטח שלה בדף יצורף לשאלה שמעליה.`)) return;
+  let upQ = null;
   for (const pv of pageViews){
     const mine = pv.boxes.filter(b => b.q === qn);
     for (const m of mine){
       const up = pv.boxes.filter(b => b !== m && b.q !== qn && b.top < m.top).sort((a, b) => b.top - a.top)[0];
-      if (up) up.h = Math.max(up.h, m.top + m.h - up.top);
+      if (up){ up.h = Math.max(up.h, m.top + m.h - up.top); if (!m.cont && upQ == null) upQ = up.q; }
     }
     pv.boxes = pv.boxes.filter(b => b.q !== qn);
   }
   const ids = new Set(state.items.filter(i => String(i.q) === qn).map(i => i.id));
   state.items = state.items.filter(i => !ids.has(i.id));
   state.students.forEach(st => ids.forEach(id => delete st.scores[id]));
+  // the questions after it move one number up, as far as the numbers run on (4→3, 5→4…)
+  if (/^\d+$/.test(qn)) for (let j = +qn + 1; hasQ(j); j++) renameQ(String(j), String(j - 1));
+  if (upQ != null) rereadQuestion(String(upQ));
+  await rebuildCrops();
+  ovNote = `שאלה ${qn} נמחקה${upQ != null ? `, והשטח שלה צורף לשאלה ${upQ}` : ""}.`;
   ovOpen = null; render(); save();
 }
 function ovPopHtml(q){
@@ -2761,7 +2942,7 @@ function ovPopHtml(q){
     <label>סעיפים <select data-pf="nsubs">${[0,2,3,4,5,6,7,8].map(n => `<option value="${n}"${n === q.subs.length ? " selected" : ""}>${n ? n + " סעיפים" : "בלי סעיפים"}</option>`).join("")}</select></label>
     ${noSub ? `<label>נקודות <input type="number" min="0" step="0.5" data-pf="pts" value="${q.pts ?? ""}"></label>`
       : `<div class="ovsubs">${q.subs.map((sb, k) => `<label>${esc(sb.letter)}. <input type="number" min="0" step="0.5" data-pf="sp" data-k="${k}" value="${sb.pts ?? ""}"></label>`).join("")}</div>`}
-    <div class="ovpop-f"><button type="button" class="btn" data-pdel>מחיקת השאלה</button><button type="button" class="btn" data-pfull>פתיחה בעורך המלא</button></div>
+    <div class="ovpop-f"><button type="button" class="btn" data-psplit title="שאלה נוספת מתחילה בתוך השאלה הזו">✂ פיצול</button><button type="button" class="btn" data-pdel title="השטח שלה יצורף לשאלה שמעליה">מחיקה / איחוד למעלה</button><button type="button" class="btn" data-pfull>עורך מלא</button></div>
   </div>`;
 }
 function ovShowPop(){
@@ -2780,10 +2961,11 @@ function ovShowPop(){
 }
 $("#overview").addEventListener("click", e => {
   if (e.target.closest("#ovEditBtn")){ openTestEditor(); return; }
-  if (e.target.closest("#ovAddBtn")){ ovAdd = !ovAdd; ovOpen = null; renderOverview(); return; }
+  if (e.target.closest("#ovAddBtn")){ ovAdd = !ovAdd; ovOpen = null; ovNote = ""; renderOverview(); return; }
+  if (e.target.closest("[data-psplit]")){ ovAdd = true; ovOpen = null; ovNote = ""; renderOverview(); return; }
   if (ovAdd){
     const fig = e.target.closest(".ovpage"); if (!fig) return;
-    const r = fig.getBoundingClientRect(); ovAddQuestionAt(fig, (e.clientY - r.top) / r.height); return;
+    const r = fig.getBoundingClientRect(); ovSplitAt(fig, (e.clientY - r.top) / r.height); return;
   }
   if (e.target.closest("[data-pdel]")){ ovRemoveQuestion(ovOpen); return; }
   if (e.target.closest("[data-pclose]")){ ovOpen = null; ovShowPop(); document.querySelectorAll(".ovbox.sel").forEach(b => b.classList.remove("sel")); return; }
@@ -3356,12 +3538,14 @@ function edInner(body, n, pts){
   const ps = [...body.querySelectorAll("p")].filter(p => tx(p));
   const setNum = (el, re, val) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) if (re.test(t.nodeValue)){ if (t.nodeValue.match(re)[0] !== val) t.nodeValue = t.nodeValue.replace(re, val); return; } };
   const head = ps.slice(0, 2).find(p => /^\d{1,2}\s*[.)]$/.test(tx(p)));
-  if (head) setNum(head, /\d{1,2}/, String(n));
+  if (head && /^\d+$/.test(String(n))) setNum(head, /\d{1,2}/, String(n));
   if (pts == null) return;
   const one = ps.filter(p => /^\(?\d+(\.\d+)?\s*(נק'?|נקודות)\)?$/.test(tx(p)));
   const two = ps.filter((p, k) => /^\d+(\.\d+)?$/.test(tx(p)) && ps[k + 1] && /^(נק'?|נקודות)$/.test(tx(ps[k + 1])) && p.parentElement === ps[k + 1].parentElement);
   if (one.length + two.length === 1) setNum(one[0] || two[0], /\d+(\.\d+)?/, fmt(pts));
 }
+// the question's number: the one it has in the test (12 stays 12), until the questions are moved around and numbered again in order
+const edLab = (b, i) => String((b.items[0] && b.items[0].q) || i + 1);
 function edPts(b){ return b.items.some(i => i.max == null) ? null : b.items.reduce((a, i) => a + (+i.max || 0), 0); }
 function edRender(){
   const el = $("#edPaper"); if (!ED) return;
@@ -3370,7 +3554,7 @@ function edRender(){
     const p = edPts(b), one = b.items.length === 1;
     h += `<div class="edq" data-i="${i}">
       <div class="edbar" contenteditable="false">
-        <b class="ednum">שאלה ${i + 1}</b><span class="edptsprint">(${p == null ? "___" : fmt(p)} נקודות)</span>
+        <b class="ednum">שאלה ${esc(edLab(b, i))}</b><span class="edptsprint">(${p == null ? "___" : fmt(p)} נקודות)</span>
         <input class="edtopic" list="wTopics" data-ef="topic" value="${esc(b.items[0].topic || "")}" placeholder="נושא">
         ${one ? `<label>נק׳ <input type="number" min="0" step="0.5" data-ef="pts" value="${b.items[0].max ?? ""}"></label>` : `<span class="edsubs">${b.items.map((it, k) => `<label>${esc(it.sub || HEB_LETTERS[k])} <input type="number" min="0" step="0.5" data-ef="sp" data-k="${k}" value="${it.max ?? ""}"></label>`).join("")}<b>= ${p == null ? "___" : fmt(p)}</b></span>`}
         <select data-ef="nsubs" title="מספר הסעיפים">${[1,2,3,4,5,6,7,8].map(n => `<option value="${n}"${n === b.items.length ? " selected" : ""}>${n === 1 ? "בלי סעיפים" : n + " סעיפים"}</option>`).join("")}</select>
@@ -3387,7 +3571,7 @@ function edRender(){
   });
   h += `<button type="button" class="btn" id="edAdd">＋ שאלה חדשה</button>`;
   el.innerHTML = h;
-  el.querySelectorAll(".edq").forEach(q => { const b = ED.qs[+q.dataset.i]; edInner(q.querySelector(".edbody"), +q.dataset.i + 1, edPts(b)); b.html = q.querySelector(".edbody").innerHTML; });
+  el.querySelectorAll(".edq").forEach(q => { const b = ED.qs[+q.dataset.i]; edInner(q.querySelector(".edbody"), edLab(b, +q.dataset.i), edPts(b)); b.html = q.querySelector(".edbody").innerHTML; });
   edTotal();
 }
 function edTotal(){
@@ -3455,7 +3639,7 @@ $("#testEd").addEventListener("change", e => {
     b.items = Array.from({ length:n }, (_, k) => b.items[k] || { id:nid(), topic:base.topic, level:base.level, desc:"" });
     b.items.forEach((it, k) => { it.sub = n > 1 ? HEB_LETTERS[k] : ""; if (tot != null){ const e2 = Math.floor(tot / n * 100) / 100; it.max = k < n - 1 ? e2 : Math.round((tot - e2 * (n - 1)) * 100) / 100; } });
   }
-  edSync(); if (f === "nsubs") edRender(); else { edTotal(); const sm = blk.querySelector(".edsubs b"); if (sm){ const p = edPts(b); sm.textContent = "= " + (p == null ? "___" : fmt(p)); } edInner(blk.querySelector(".edbody"), +blk.dataset.i + 1, edPts(b)); edSave(); }
+  edSync(); if (f === "nsubs") edRender(); else { edTotal(); const sm = blk.querySelector(".edsubs b"); if (sm){ const p = edPts(b); sm.textContent = "= " + (p == null ? "___" : fmt(p)); } edInner(blk.querySelector(".edbody"), edLab(b, +blk.dataset.i), edPts(b)); edSave(); }
 });
 $("#edFile").onchange = e => {
   const f = e.target.files[0], i = +e.target.dataset.i; e.target.value = ""; if (!f) return;
@@ -3591,7 +3775,7 @@ async function edToDocx(){
   const qEls = [...document.querySelectorAll("#edPaper .edq")];
   for (let i = 0; i < qEls.length; i++){
     const blk = ED.qs[i], p = edPts(blk);
-    b += para(run(`שאלה ${i + 1}`, { sz:26, b:true, u:true }) + run(`    (${p == null ? "___" : fmt(p)} נקודות)`, { sz:24, b:true }), { keep:true, before:160, after:60 });
+    b += para(run(`שאלה ${edLab(blk, i)}`, { sz:26, b:true, u:true }) + run(`    (${p == null ? "___" : fmt(p)} נקודות)`, { sz:24, b:true }), { keep:true, before:160, after:60 });
     // a question that is a picture cannot show its sub-items' points inside it: they are written under the title (and are read back from there)
     if (blk.items.length > 1 && !/[א-ת]/.test(qEls[i].querySelector(".edbody").textContent)) b += para(run(blk.items.map((it, k) => `${it.sub || HEB_LETTERS[k]}: ${it.max == null ? "___" : fmt(it.max)} נק׳`).join("   ·   "), { sz:20 }), { after:40, keep:true });
     b += await blocks(qEls[i].querySelector(".edbody"));
