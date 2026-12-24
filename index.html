@@ -216,8 +216,9 @@ footer{padding-top:18px}
 .insnotes ul{margin:0;padding-inline-start:18px;font-size:14px;line-height:1.55}.insnotes p{margin:0;font-size:14px}
 .insnotes{background:#FFF8E6!important}
 .ovpages{display:flex;gap:16px;overflow-x:auto;padding:6px 2px 12px;scroll-snap-type:x proximity}
+@media (max-width:600px){main{padding-inline:8px}.step{padding-inline:12px}.overview{padding-inline:8px}}
 .ovpage{position:relative;flex:0 0 min(440px,100%);margin:0;scroll-snap-align:start;background:#fff;border:1px solid #d8d2c8;box-shadow:0 8px 22px #2B2D4222;border-radius:6px;overflow:hidden}
-.ovpage img{display:block;width:100%}
+.ovpage>img{display:block;width:100%;height:auto}
 .ovdoc{transform-origin:top left;direction:rtl;position:absolute;top:0;left:0;pointer-events:none;overflow:hidden;background:#fff}
 .ovdoc section.docx{margin:0!important;box-shadow:none!important}
 #docxHost{position:absolute;left:-99999px;top:0;width:1000px;visibility:hidden}
@@ -281,6 +282,30 @@ footer{padding-top:18px}
 }
 .overview.adding .ovpage{cursor:crosshair;outline:3px dashed var(--brand);outline-offset:2px}
 .overview.adding .ovbox{pointer-events:none}
+.ovbox.remark{display:none}
+.ovframe{position:absolute;z-index:7;border:3px solid #B9533A;border-radius:5px;box-shadow:0 0 0 4000px #2B2D4233;pointer-events:auto;touch-action:none;cursor:move;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ovframe.on{background:#FFD16630;cursor:grabbing}
+.ovtools{position:absolute;z-index:8;display:flex;gap:6px;direction:rtl;white-space:nowrap}
+.ovtools button{border:0;border-radius:999px;padding:8px 16px;font:700 15px/1.2 Assistant,Arial,sans-serif;cursor:pointer;box-shadow:0 3px 10px #0007;background:#fff;color:#2B2D42}
+.ovtools button.ok{background:#2C7673;color:#fff}
+.ovframe span{pointer-events:none;position:absolute;top:-1px;inset-inline-end:-1px;background:#B9533A;color:#fff;font:700 12px/1.5 Assistant,sans-serif;padding:1px 9px;border-radius:0 3px 0 8px;white-space:nowrap}
+.ovframe i{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:#fff;border:3px solid #B9533A;box-shadow:0 2px 8px #0006;pointer-events:auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ovframe i::after{content:"";position:absolute;inset:-9px;border-radius:50%}
+.ovframe.small i[data-h=tl],.ovframe.small i[data-h=tr],.ovframe.small i[data-h=bl],.ovframe.small i[data-h=br]{display:none}
+.ovframe.small span{display:none}
+.ovframe i.on{background:#FFD166;transform:scale(1.25)}
+.ovframe i[data-h=t]{top:0;left:36%;cursor:ns-resize}.ovframe i[data-h=b]{top:100%;left:64%;cursor:ns-resize}
+.ovframe i[data-h=l]{top:50%;left:0;cursor:ew-resize}.ovframe i[data-h=r]{top:50%;left:100%;cursor:ew-resize}
+.ovframe i[data-h=tl]{top:0;left:0}.ovframe i[data-h=tr]{top:0;left:100%}.ovframe i[data-h=bl]{top:100%;left:0}.ovframe i[data-h=br]{top:100%;left:100%}
+.ovframe i[data-h=tl],.ovframe i[data-h=tr],.ovframe i[data-h=bl],.ovframe i[data-h=br]{width:20px;height:20px;margin:-10px 0 0 -10px}
+#ovBar{position:fixed;z-index:60;inset-inline:10px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:560px;margin-inline:auto;background:#2B2D42;color:#fff;border-radius:16px;box-shadow:0 10px 30px #0008;padding:10px 12px;display:grid;gap:8px;font:600 16px/1.35 Assistant,Arial,sans-serif}
+#ovBar .ovbar-note{background:#ffffff24;border-radius:10px;padding:6px 10px;font-size:14.5px}
+#ovBar .ovbar-step{display:flex;gap:9px;align-items:center}#ovBar .ovbar-step span{flex:1}#ovBar .ovbar-step .btn{flex:none}
+#ovBar .ovbar-step b{flex:none;width:27px;height:27px;border-radius:50%;background:#FFD166;color:#2B2D42;display:grid;place-items:center;font:700 15px Rubik,sans-serif}
+#ovBar .ovbar-step u{text-decoration-color:#FFD166;text-underline-offset:3px;font-weight:800}
+#ovBar .ovbar-btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#ovBar .btn{padding:7px 16px}
+@media print{#ovBar{display:none}}
 .ovpop-f{gap:8px;flex-wrap:wrap}
 @keyframes ovIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
 @keyframes ovScan{from{top:-16%}to{top:104%}}
@@ -546,7 +571,7 @@ footer{padding-top:18px}
   <div class="msg" id="expMsg"></div>
 </section>
 </main>
-<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 23.12.26-א</span></footer>
+<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 24.12.26-א</span></footer>
 
 <script>
 "use strict";
@@ -647,6 +672,7 @@ const SUB_RE = new RegExp("^(?:סעיף\\s*)?\\(?([" + HEB_LETTERS + "])(?:\\s*[
 const SUB_RE2 = new RegExp("^סעיף\\s+([" + HEB_LETTERS + "])'?\\s*[:.\\-]?\\s*(.*)$");
 const NUM_Q_RE = /^(\d{1,2})\s*[.)]\s+(.+)$/;
 const STOP_RE = /(בהצלחה|למילוי על ידי המורה|למילוי ע"י המורה|טבלת ניקוד|^ניקוד מרבי$)/;
+const HARD_STOP_RE = /(למילוי על ידי המורה|למילוי ע"י המורה|טבלת ניקוד|^ניקוד מרבי$)/;
 
 const BARE_NUM_RE = /^(\d{1,2})\s*[.)]?$/;
 // "1 סמנו את…" – a number and a space, then the Hebrew text of the question
@@ -754,7 +780,14 @@ function parseTest(raw, info){
   let carryPts = null, carryRow = null;
   for (let li = 0; li < lines.length; li++){
     const line = lines[li];
-    if (STOP_RE.test(line) && qs.length) break;
+    if (STOP_RE.test(line) && qs.length){
+      // "בהצלחה!" may also stand beside the first questions (a text box on the page): the test goes on as long as the next question follows it
+      let more = false;
+      if (!bareMode && /בהצלחה/.test(line) && !HARD_STOP_RE.test(line))
+        for (let j = li + 1; j < lines.length && !more && !HARD_STOP_RE.test(lines[j]); j++) more = !!headerOf(lines[j], +q.num + 1, j);
+      if (!more) break;
+      continue;
+    }
     const h = headerOf(line, qs.length ? (+q.num + 1) : 1, li);
     // a points box printed just above the next question's number ("6 נק'" then "5 מצא את…") belongs to that question
     if (!h && ONLY_PTS_RE.test(line) && lines[li + 1] && headerOf(lines[li + 1], qs.length ? (+q.num + 1) : 1, li + 1) && findPoints(lines[li + 1]) == null
@@ -1056,7 +1089,7 @@ const prog = t => setMsg("#testMsg", "info", '<span class="spinner"></span> ' + 
 const rowsText = rows => rows.map(r => r.meta && r.meta.skip ? "" : r.map(c => c.s).join(" ").replace(/[\r\n]+/g, " ")).join("\n");
 async function fileToText(file, all){
   const name = file.name.toLowerCase();
-  docTables = []; docPdfRows = null;
+  docTables = []; docPdfRows = null; docxRows = null; docRowOf = {}; docRaw = [];
   if (isImg(file)){
     // photographed / scanned pages: every picture is a page
     const files = (all && all.length ? all : [file]).filter(isImg).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric:true }));
@@ -1249,10 +1282,15 @@ async function buildDocxPages(buf){
   const secs = [...host.querySelectorAll("#docxBody section.docx")]; if (!secs.length) return;
   await new Promise(r => setTimeout(r, 60));
   await applyDocxDirs(secs);
+  // the places are measured once the pictures and the fonts are in (they move the lines)
+  await Promise.all([...host.querySelectorAll("img")].map(im => im.decode ? im.decode().catch(() => {}) : null).concat(document.fonts && document.fonts.ready ? [document.fonts.ready.catch(() => {})] : []));
   const groups = questionGroups().filter(g => /^\d+$/.test(g.q));
   const norm = t => unreverse(normalize(String(t || "")).replace(/\s+/g, " ").trim());
   const paras = [];
   secs.forEach((sec, si) => sec.querySelectorAll("p").forEach(el => { const t = norm(el.textContent); if (t) paras.push({ el, si, t }); }));
+  // the tables of the body, in the order of the file: a question that the reader took from a table row starts on that row
+  const topTables = secs.flatMap(sec => [...sec.querySelectorAll("article > table")]);
+  const rowEl = rw => { const tb = rw && topTables[rw.t]; return tb && tb.rows.length === rw.n ? tb.rows[rw.r] : null; };
   // where each question starts: "שאלה N" in the text, or (Word auto-numbering isn't in the text) the first words of the question
   const starts = []; let from = 0;
   const sameStart = (a, b) => a === b || (b.length >= 6 && a.startsWith(b.slice(0, 22))) || (a.length >= 6 && b.startsWith(a));
@@ -1261,6 +1299,12 @@ async function buildDocxPages(buf){
     let k = -1;
     // the line the reader took as the start of this question, and the line after it (a lone "3." is told apart by what follows it)
     const hr = headRows[g.q];
+    const tr = hr != null ? rowEl(docRowOf[hr]) : null;
+    if (tr){
+      starts.push({ q:g.q, p:{ el:tr, si:secs.findIndex(sc => sc.contains(tr)), row:true } });
+      const j = paras.findIndex((pp, i) => i >= from && tr.contains(pp.el)); if (j >= 0) from = j + 1;
+      continue;
+    }
     if (hr != null && rawLines[hr] != null){
       const L0 = norm(rawLines[hr]), L0s = L0.replace(Q_RE, "$2").replace(/^\d{1,2}\s*[.)]?\s*/, "").trim();
       let L1 = ""; for (let j = hr + 1; j < rawLines.length && !L1; j++) L1 = norm(rawLines[j]);
@@ -1275,13 +1319,46 @@ async function buildDocxPages(buf){
     if (k >= 0){ starts.push({ q:g.q, p:paras[k] }); from = k + 1; }
   }
   const yIn = p => { const a = p.el.getBoundingClientRect(), b = secs[p.si].getBoundingClientRect(); return (a.top - b.top) / b.height; };
+  // (a table row starts exactly on its line; a paragraph gets a little air above it)
+  const yTop = p => Math.max(0, yIn(p) - (p.row ? 0 : 0.006)), yEnd = p => yIn(p) - (p.row ? 0 : 0.004);
+  // the last question of a table ends where the table ends
+  const tblEnd = p => { const tb = p.row && p.el.closest("table"); if (!tb) return null; const a = tb.getBoundingClientRect(), b = secs[p.si].getBoundingClientRect(); return Math.min(0.998, (a.bottom - b.top) / b.height); };
   const boxes = secs.map(() => []);
   starts.forEach((a, i) => {
-    const b = starts[i + 1], top = Math.max(0, yIn(a.p) - 0.006);
+    const b = starts[i + 1], top = yTop(a.p);
     const endS = b ? b.p.si : secs.length - 1;
-    boxes[a.p.si].push({ q:a.q, top, h: (b && b.p.si === a.p.si ? yIn(b.p) - 0.004 : 0.975) - top });
-    for (let s2 = a.p.si + 1; s2 <= endS; s2++){ const bot = b && b.p.si === s2 ? yIn(b.p) - 0.004 : 0.975; if (bot > 0.07) boxes[s2].push({ q:a.q, top:0.02, h:bot - 0.02, cont:true }); }
+    boxes[a.p.si].push({ q:a.q, top, h: (b && b.p.si === a.p.si ? yEnd(b.p) : (!b && endS === a.p.si && tblEnd(a.p)) || 0.975) - top });
+    for (let s2 = a.p.si + 1; s2 <= endS; s2++){ const bot = b && b.p.si === s2 ? yEnd(b.p) : 0.975; if (bot > 0.07) boxes[s2].push({ q:a.q, top:0.02, h:bot - 0.02, cont:true }); }
   });
+  // every line of the file with its place on the pages (page + how far down it), so that a region the teacher marks can be read
+  try {
+    const posOf = (el, si, mid) => { const a = el.getBoundingClientRect(), b = secs[si].getBoundingClientRect(); return si + 1 + Math.min(0.999, Math.max(0, (a.top + (mid ? a.height / 2 : 0) - b.top) / b.height)); };
+    const xOf = p => { const a = p.el.getBoundingClientRect(), b = secs[p.si].getBoundingClientRect(); return (a.left + a.width / 2 - b.left) / b.width; };
+    let j = 0, lastPos = 1, lastX = null;
+    docxRows = docLines.map((line, i) => {
+      const tr = rowEl(docRowOf[i]);
+      if (tr){
+        lastPos = posOf(tr, secs.findIndex(sc => sc.contains(tr)), false) + 0.0004; lastX = null;
+        const k = paras.findIndex((pp, n) => n >= j && tr.contains(pp.el)); if (k >= 0) j = k;
+      } else {
+        const L = norm(docRaw[i] != null ? docRaw[i] : line);
+        if (L) for (let k = j; k < Math.min(paras.length, j + 16); k++){
+          const t = paras[k].t;
+          if (t === L){ lastPos = posOf(paras[k].el, paras[k].si, true); lastX = xOf(paras[k]); j = k + 1; break; }
+          if (L.length >= 3 && t.includes(L)){ lastPos = posOf(paras[k].el, paras[k].si, true); lastX = xOf(paras[k]); j = k; break; }   // one line of a paragraph of several
+        }
+      }
+      return { s:line, pos:lastPos, x:lastX };
+    });
+  } catch(e){ console.warn("docx rows", e); docxRows = null; }
+  // the lines a marking is drawn to: the tops of the blocks and of the table rows; inside a cell, the tops of its paragraphs
+  const cutsOf = sec => {
+    const R = sec.getBoundingClientRect(), f = y => Math.min(1, Math.max(0, (y - R.top) / R.height)), a = new Set(), b = new Set(), trs = [], art = sec.querySelector("article") || sec;
+    [...art.children].forEach(el => { const r = el.getBoundingClientRect(); a.add(f(r.top)); a.add(f(r.bottom)); if (el.tagName === "TABLE") [...el.rows].forEach(tr => { const q = tr.getBoundingClientRect(); a.add(f(q.top)); trs.push([f(q.top), f(q.bottom)]); }); });
+    art.querySelectorAll("td p").forEach(el => b.add(f(el.getBoundingClientRect().top)));
+    const num = (x, y) => x - y; return { rows:[...a].sort(num), paras:[...b].sort(num), trs };
+  };
+  const cuts = secs.map(cutsOf);
   // the same test as editable blocks: everything before question 1 is the head, then a block per question
   try {
     const flow = secs.flatMap(sec => { const a = sec.querySelector("article"); return [...(a || sec).children].filter(x => !/^(HEADER|FOOTER)$/.test(x.tagName)); });
@@ -1320,7 +1397,9 @@ async function buildDocxPages(buf){
   const css = host.querySelector("#docxStyles").innerHTML;
   let keep = $("#docxKeep"); if (!keep){ keep = document.createElement("div"); keep.id = "docxKeep"; document.head.appendChild(keep); }
   keep.innerHTML = css;                                   // the document's own styles stay for the pages shown in the overview
-  secs.forEach((sec, i) => { const r = sec.getBoundingClientRect(); pageViews.push({ page:i + 1, html:sec.outerHTML, w:Math.round(r.width), h:Math.round(r.height), boxes:boxes[i].filter(x => x.h > 0.01) }); });
+  // the drawn page itself is kept and shown (writing it out as text and reading it back changes its lines: a text box inside a paragraph breaks the paragraph)
+  secs.forEach((sec, i) => { const r = sec.getBoundingClientRect(); pageViews.push({ page:i + 1, html:true, doc:sec, w:Math.round(r.width), h:Math.round(r.height), cuts:cuts[i], boxes:boxes[i].filter(x => x.h > 0.01) }); });
+  secs.forEach(sec => sec.remove());
   host.innerHTML = "";
 }
 /* a picture of every question, and the map of where each one sits on its page */
@@ -1404,7 +1483,7 @@ async function buildShots(){
     const pg = await pageOf(p), k2 = Math.min(1, 820 / pg.c.width);
     const t = document.createElement("canvas"); t.width = Math.round(pg.c.width * k2); t.height = Math.round(pg.c.height * k2);
     t.getContext("2d").drawImage(pg.c, 0, 0, t.width, t.height);
-    pageViews.push({ page:p, src:t.toDataURL("image/jpeg", 0.72), boxes: boxes[p] || [] });
+    pageViews.push({ page:p, src:t.toDataURL("image/jpeg", 0.72), w:t.width, h:t.height, boxes: boxes[p] || [] });
   }
 }
 /* what the test checks: points per topic and per thinking level, with things worth a second look */
@@ -1430,24 +1509,24 @@ function insightsHtml(){
 const QCOL = ["#2C7673", "#B9533A", "#6C5BA7", "#B8860B", "#2F6DB5", "#A23B72"];
 function renderOverview(){
   const el = $("#overview"); if (!el) return;
-  if (!pageViews.length || !state.items.length){ el.classList.add("hidden"); el.innerHTML = ""; return; }
+  if (!pageViews.length || !state.items.length){ el.classList.add("hidden"); el.innerHTML = ""; ovStop(); ovBar(); return; }
   const qs = questionGroups(), by = Object.fromEntries(qs.map((g, i) => [g.q, { g, i }]));
   const topics = new Set(state.items.map(i => i.topic).filter(Boolean));
   const total = sumMax(), ok = Math.abs(total - 100) < 0.01;
   let nBox = 0;
-  let h = `<div class="ovhead"><button type="button" class="btn primary" id="ovEditBtn">✏️ עריכת המבחן</button><button type="button" class="btn${ovAdd ? " primary" : ""}" id="ovAddBtn">${ovAdd ? "✓ סיום הסימון" : "✂ פיצול שאלה / שאלה חסרה"}</button><h3>כך קראתי את המבחן</h3><p class="legend" style="margin:0">כל שאלה מסומנת על הדף עצמו, עם הניקוד והנושא שזיהיתי. לוחצים על שאלה, ומתקנים במקום: נושא, סעיפים וניקוד. שתי שאלות שנקראו כאחת? "פיצול שאלה", ואז מסמנים על הדף איפה השנייה מתחילה.</p>${ovAdd ? `<div class="ovmode">✂ מסמנים על הדף כל מקום שבו <b>מתחילה שאלה</b> (אפשר כמה, אחד אחרי השני). בתוך שאלה קיימת זה מפצל אותה; במקום ריק זה מוסיף שאלה.</div>` : ""}${ovNote ? `<div class="ovnote">${esc(ovNote)}</div>` : ""}</div>
+  let h = `<div class="ovhead"><button type="button" class="btn primary" id="ovEditBtn">✏️ עריכת המבחן</button><button type="button" class="btn${ovAdd ? " primary" : ""}" id="ovAddBtn">${ovAdd ? "✓ סיום הסימון" : "✂ סימון שאלה על הדף"}</button><h3>כך קראתי את המבחן</h3><p class="legend" style="margin:0">כל שאלה מסומנת על הדף עצמו, עם הניקוד והנושא שזיהיתי. לוחצים על שאלה, ומתקנים במקום: נושא, סעיפים, ניקוד, וגם את המסגרת שלה. שאלה שחסרה, או שתי שאלות שנקראו כאחת? "סימון שאלה על הדף": לוחצים על הדף, גוררים את המסגרת שנפתחת אל השאלה ומותחים אותה מהעיגולים, ואחרי "אישור" ממלאים בכרטיס ניקוד, סעיפים ונושא.</p>${ovAdd ? `<div class="ovmode">✂ ${ovRe ? `מתאימים את המסגרת של שאלה ${esc(ovRe.q)}` : "לוחצים על הדף במקום שבו השאלה מתחילה"}. המסגרת נגררת ונמתחת, ושום דבר לא נוסף לפני "אישור". ההוראות מופיעות בתחתית המסך.</div>` : (ovNote ? `<div class="ovnote">${esc(ovNote)}</div>` : "")}</div>
   <div class="ovstats"><div><b>${qs.length}</b><span>שאלות</span></div><div><b>${state.items.length}</b><span>סעיפים לניקוד</span></div><div class="${ok ? "good" : "warn"}"><b>${fmt(total)}</b><span>נקודות${ok ? " ✓" : ""}</span></div><div><b>${topics.size}</b><span>נושאים</span></div><div><b>${pageViews.length}</b><span>עמודים</span></div></div>
   ${insightsHtml()}
   <div class="ovpages">`;
   for (const pv of pageViews){
     h += pv.html
-      ? `<figure class="ovpage" data-pg="${pv.page}" data-w="${pv.w}" data-h="${pv.h}" style="height:${Math.round(pv.h * 440 / pv.w)}px"><div class="ovdoc" style="width:${pv.w}px;height:${pv.h}px;transform:scale(${(440 / pv.w).toFixed(4)})">${pv.html}</div>`
-      : `<figure class="ovpage" data-pg="${pv.page}"><img src="${pv.src}" alt="עמוד ${pv.page} של המבחן">`;
+      ? `<figure class="ovpage" data-pg="${pv.page}" data-w="${pv.w}" data-h="${pv.h}" style="height:${Math.round(pv.h * 440 / pv.w)}px"><div class="ovdoc" style="width:${pv.w}px;height:${pv.h}px;transform:scale(${(440 / pv.w).toFixed(4)})"></div>`
+      : `<figure class="ovpage" data-pg="${pv.page}"><img src="${pv.src}"${pv.w ? ` width="${pv.w}" height="${pv.h}"` : ""} alt="עמוד ${pv.page} של המבחן">`;
     for (const b of pv.boxes){
       const e = by[b.q]; if (!e) continue; nBox++;
       const col = QCOL[e.i % QCOL.length], tp = [...new Set(e.g.its.map(x => x.topic).filter(Boolean))].join(", ");
       const miss = e.g.its.some(x => x.max == null);
-      h += `<button type="button" class="ovbox" data-ovq="${esc(b.q)}" data-pg="${pv.page}" style="animation-delay:${(0.5 + nBox * 0.11).toFixed(2)}s;top:${(b.top * 100).toFixed(2)}%;height:${(b.h * 100).toFixed(2)}%;--c:${col}" title="לחצו לתיקון שאלה ${esc(b.q)}">
+      h += `<button type="button" class="ovbox${ovRe && ovFrame && ovRe.q === b.q && ovFrame.page === pv.page && !!ovRe.cont === !!b.cont ? " remark" : ""}" data-ovq="${esc(b.q)}" data-pg="${pv.page}"${b.cont ? ' data-cont="1"' : ""} style="animation-delay:${(0.5 + nBox * 0.11).toFixed(2)}s;top:${(b.top * 100).toFixed(2)}%;height:${(b.h * 100).toFixed(2)}%;${b.x0 != null ? `left:${(b.x0 * 100).toFixed(2)}%;right:auto;width:${((b.x1 - b.x0) * 100).toFixed(2)}%;` : ""}--c:${col}" title="לחצו לתיקון שאלה ${esc(b.q)}">
         <span class="ovchip">${b.cont ? `המשך שאלה ${esc(b.q)}` : `שאלה ${esc(b.q)} · ${miss ? "חסר ניקוד" : fmt(e.g.max) + " נק׳"}${e.g.its.length > 1 ? ` · ${e.g.its.length} סעיפים` : ""}${tp ? ` · ${esc(tp)}` : ""}`}</span></button>`;
     }
     h += `<figcaption>עמוד ${pv.page}</figcaption></figure>`;
@@ -1455,9 +1534,11 @@ function renderOverview(){
   const sc = el.querySelector(".ovpages"), keep = sc ? sc.scrollLeft : 0;
   el.innerHTML = h + "</div>";
   el.classList.remove("hidden");
+  pageViews.forEach(pv => { const d = pv.doc && el.querySelector(`.ovpage[data-pg="${pv.page}"] .ovdoc`); if (d) d.appendChild(pv.doc); });
   if (keep) el.querySelector(".ovpages").scrollLeft = keep;
   fitDocPages();
   el.classList.toggle("adding", ovAdd);
+  ovDrawFrame(); ovBar();
   if (ovFresh){
     // first look at a new test: a scan line runs down each page, the questions light up one by one, the numbers count up
     ovFresh = false; el.classList.remove("fresh"); void el.offsetWidth; el.classList.add("fresh");
@@ -1528,7 +1609,7 @@ async function pdfRows(buf){
     [...rows.entries()].sort((a, b) => b[0] - a[0]).forEach(([, arr]) => {
       const box = arr.every(a => a.pts);
       const r = fixPdfRow(pdfRowSegments(arr));
-      r.meta = { page: p, top: Math.max(...arr.map(a => a.y + a.h)), h: Math.max(...arr.map(a => a.h)), ph: PH, box };   // PDF units, from the bottom
+      r.meta = { page: p, top: Math.max(...arr.map(a => a.y + a.h)), h: Math.max(...arr.map(a => a.h)), ph: PH, pw: PW, box };   // PDF units, from the bottom
       // the piece at the right end of the row, and how far the next piece is: a question number standing in a column of its own
       const right = r.reduce((a, c) => !a || c.x1 > a.x1 ? c : a, null), nxt = right && r.filter(c => c !== right).reduce((a, c) => !a || c.x1 > a.x1 ? c : a, null);
       if (right){ r.meta.xr = right.x1 / PW; r.meta.first = String(right.s || "").trim(); r.meta.gap = nxt ? (right.x0 - nxt.x1) / PW : null; }
@@ -1645,6 +1726,7 @@ function pdfRowSegments(items){
 const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 let docZip = null, docImgs = [], docLines = [], qImgs = {};
+let docRaw = [], docRowOf = {}, docxRows = null;   // Word: the lines as the page shows them; line → the table row it opens; every line with its place on the pages
 /* Word: the pictures inside each question (in the order they appear), shown in the score editor */
 async function buildDocxImages(){
   qImgs = {};
@@ -1727,13 +1809,79 @@ async function docxToText(buf){
     return L.text.replace(/%(\d)/g, (_, d) => { const i = +d - 1, li = lv[i] || L; return fmtListNum(c[i] == null ? li.start : c[i], li.fmt); });
   };
 
-  const out = [];
+  const out = [], raw = [];                             // raw: the same lines without their list number (as the page itself shows them)
+  let nTop = -1;                                         // tables that stand in the body itself, in the order of the file
+  docRowOf = {};
   const walk = el => {
     for (const n of el.children){
       if (n.localName === "Fallback") continue;          // duplicate of a text box (old format)
       if (n.localName === "p") para(n);
-      else { if (n.localName === "tbl") docTables.push(tableCells(n)); walk(n); }
+      else if (n.localName === "tbl"){
+        docTables.push(tableCells(n));
+        const top = n.parentNode && n.parentNode.localName === "body"; if (top) nTop++;
+        if (!(top && questionTable(n, nTop))) walk(n);
+      }
+      else walk(n);
     }
+  };
+  /* A test laid out as a table, a question in every row, with a column of points and a column of question numbers
+     (whichever side each is on). The points of a row come from the points column: under a "ניקוד" title also a bare number or a
+     fraction with an empty top ("__/6"), without a title only cells that say "נק'". Several points in one cell are the
+     sub-items of the row. A row with points and no number is the next question; a row with neither goes on with the question above. */
+  const cellTxt = tc => { let t = ""; const go = el => { for (const n of el.children){ const ln = n.localName; if (ln === "Fallback" || ln === "instrText" || ln === "delText") continue; if (ln === "t") t += n.textContent; else { go(n); if (ln === "p") t += " "; } } }; go(tc); return normalize(t).replace(/\s+/g, " ").trim(); };
+  const PTS_HEAD = /^(ה?ניקוד|נקודות|נק'?)$/, PTS_ALL = /^(?:[\s()]*\d{1,3}(?:\.\d+)?\s*(?:נקודות|נקודה|נק'|נק\.|נק)?[\s()]*)+$/, NUM_CELL = /^(\d{1,2})\s*[.)]*\s*((?:[א-י]\s*[.)']?\s*)*)$/;
+  const ptsOf = t => t && PTS_ALL.test(t) ? t.match(/\d{1,3}(?:\.\d+)?/g).map(Number) : null;
+  const questionTable = (tbl, ti) => {
+    const rows = kids(tbl, "tr").map(tr => { let c = 0; return kids(tr, "tc").map(tc => { const span = +(val(kid(kid(tc, "tcPr"), "gridSpan")) || 1), o = { tc, col:c, span, txt:cellTxt(tc) }; c += span; return o; }); });
+    if (rows.length < 3) return false;
+    const at = (r, c) => r.find(x => x.col === c);
+    const cols = [...new Set(rows.flatMap(r => r.map(x => x.col)))];
+    let head = -1, pc = null;
+    for (let i = 0; i < 2 && pc == null; i++){ const h = rows[i].find(x => PTS_HEAD.test(x.txt)); if (h){ pc = h.col; head = i; } }
+    const numsIn = c => rows.map(r => { const x = at(r, c), m = x && x.txt.match(NUM_CELL); return m ? { n:+m[1], subs:m[2].match(/[א-י]/g) || [] } : null; });
+    const ptsIn = c => rows.map((r, i) => { const x = i > head && at(r, c); return x && x.span === 1 ? ptsOf(x.txt) : null; });
+    // the column of question numbers: 1, 2, 3… going down
+    let nc = null, run = 0;
+    for (const c of cols){ if (c === pc) continue; let n = 1; for (const v of numsIn(c)) if (v && v.n === n) n++; if (n - 1 >= 2 && n - 1 > run){ run = n - 1; nc = c; } }
+    if (pc == null){
+      // no "ניקוד" title: a column that holds nothing but "N נק'" boxes, beside the column of question numbers
+      if (nc == null || run < 3) return false;
+      for (const c of cols){
+        if (c === nc || pc != null) continue;
+        const cells = rows.map(r => at(r, c)).filter(x => x && x.span === 1 && x.txt), ok = cells.filter(x => ptsOf(x.txt) && /נק/.test(x.txt)).length;
+        if (ok >= Math.max(3, run * 0.6) && ok >= cells.length * 0.8) pc = c;
+      }
+      if (pc == null) return false;
+    }
+    const pts = ptsIn(pc), nums = nc == null ? [] : numsIn(nc);
+    if (pts.filter(Boolean).length < 2) return false;
+    let last = 0;
+    rows.forEach((r, i) => {
+      const p = pts[i], nm = nums[i] || null, rest = r.filter(x => !(x.col === pc && p) && !(x.col === nc && nm));
+      const bonus = /^\**\s*(שאלת|שאלה) בונוס/.test(rest.map(x => x.txt).join(" ").trim());
+      if (nc != null && (p || nm) && !bonus){
+        last = nm && nm.n > last ? nm.n : last + 1;
+        const at0 = out.length;
+        docRowOf[at0] = { t:ti, r:i, n:rows.length };
+        out.push(`שאלה ${last}` + (p && p.length === 1 ? ` (${p[0]} נק')` : "")); raw.push(null);
+        rest.forEach(x => walk(x.tc));
+        if (p && p.length > 1){
+          // several points in the row: one for each sub-item (on the sub-items' own lines when the row has them)
+          const own = []; for (let k = at0 + 1; k < out.length; k++){ const m = normalize(out[k]).trim().match(/^\(?([א-י])\s*[.)]\s/); if (m && HEB_LETTERS.indexOf(m[1]) === own.length) own.push(k); }
+          if (own.length === p.length) own.forEach((k, j) => { out[k] += ` (${p[j]} נק')`; });
+          else p.forEach((v, j) => { out.push(`${(nm && nm.subs.length === p.length ? nm.subs[j] : HEB_LETTERS[j]) || HEB_LETTERS[j]}. (${v} נק')`); raw.push(null); });
+        }
+      } else if (p){
+        // the number is written inside the question itself (or it is the bonus question): the points go right under its first line
+        const at0 = out.length, i0 = docImgs.length;
+        if (bonus && nc != null) docRowOf[at0] = { t:ti, r:i, n:rows.length };
+        rest.forEach(x => walk(x.tc));
+        const k = Math.min(out.length, at0 + 1);
+        out.splice(k, 0, `${p.reduce((a, v) => a + v, 0)} נק'`); raw.splice(k, 0, null);
+        for (let j = i0; j < docImgs.length; j++) if (docImgs[j].line >= k) docImgs[j].line++;
+      } else rest.forEach(x => walk(x.tc));
+    });
+    return true;
   };
   // table → rows of cell texts; a merged cell (gridSpan) is repeated in every column it covers
   const tableCells = tbl => kids(tbl, "tr").map(tr => kids(tr, "tc").flatMap(tc => {
@@ -1768,11 +1916,11 @@ async function docxToText(buf){
     if (np) num = { id: val(kid(np, "numId")), ilvl: +(val(kid(np, "ilvl")) || 0) };
     else if (kid(pPr, "pStyle")) num = styleNum(val(kid(pPr, "pStyle")));
     const lab = num && num.id && num.id !== "0" ? label(num.id, num.ilvl) : "";
-    if (text.trim()) out.push(...((lab ? lab + " " : "") + text).split("\n"));
+    if (text.trim()){ out.push(...((lab ? lab + " " : "") + text).split("\n")); raw.push(...text.split("\n")); }
   };
   docZip = zip; docImgs = [];
   walk(doc.documentElement);
-  docLines = out.slice();
+  docLines = out.slice(); docRaw = raw;
   return out.join("\n");
 }
 function fmtListNum(v, fmt){
@@ -2830,13 +2978,27 @@ function rowPos(r){
   if (m.px){ const c = pageCache[m.page] && pageCache[m.page].c; return c ? m.page + Math.min(0.999, (m.top + m.h / 2) / c.height) : null; }
   return m.page + Math.min(0.999, Math.max(0, 1 - (m.top - m.h / 2) / (m.ph || 842)));
 }
-const qStartList = () => pageViews.flatMap(pv => pv.boxes.filter(b => !b.cont).map(b => ({ q:b.q, pos: pv.page + b.top }))).sort((a, b) => a.pos - b.pos);
+// the order of the questions down the test: by where each one starts (two side by side: the right one first)
+const qStartList = () => pageViews.flatMap(pv => pv.boxes.filter(b => !b.cont).map(b => ({ q:b.q, pos:pv.page + b.top, x0:b.x0 ?? 0, x1:b.x1 ?? 1 }))).sort((a, b) => Math.abs(a.pos - b.pos) > 0.012 ? a.pos - b.pos : b.x1 - a.x1);
+// every line of the file with its place in the test: how far down (page + part of the page), and for each piece how far across
+// (PDF and scans: the rows of the pages; Word: the lines, placed on the drawn pages)
+function bandLines(){
+  if (docPdfRows) return docPdfRows.map(r => {
+    const m = r.meta || {}, w = m.px ? (pageCache[m.page] && pageCache[m.page].c ? pageCache[m.page].c.width : 0) : m.pw;
+    return { pos:rowPos(r), parts:r.map(c => ({ s:c.s, x: w && c.x0 != null ? (c.x0 + c.x1) / 2 / w : null })) };
+  }).filter(x => x.pos != null);
+  return (docxRows || []).map(r => ({ pos:r.pos, parts:[{ s:r.s, x:r.x }] }));
+}
 // the lines of the file that fall inside a question's region
 function bandText(q){
-  if (!docPdfRows) return "";
+  const L = bandLines(); if (!L.length) return "";
+  const mine = pageViews.flatMap(pv => pv.boxes.filter(x => x.q === q).map(x => ({ x, from:pv.page + x.top, to:pv.page + x.top + x.h })));
+  const txt = (r, o) => r.parts.filter(c => !o || o.x.x0 == null || c.x == null || (c.x >= o.x.x0 && c.x <= o.x.x1)).map(c => c.s).join(" ");
+  // a question the teacher framed: exactly the lines inside its frames
+  if (mine.some(o => o.x.end)) return L.map(r => { const o = mine.find(m => r.pos >= m.from && r.pos < m.to); return o ? txt(r, o) : ""; }).filter(t => t.trim()).join("\n");
   const st = qStartList(), i = st.findIndex(x => x.q === q); if (i < 0) return "";
   const a = st[i].pos, b = i + 1 < st.length ? st[i + 1].pos : Infinity;
-  return docPdfRows.filter(r => { const p = rowPos(r); return p != null && p >= a && p < b; }).map(r => r.map(c => c.s).join(" ")).join("\n");
+  return L.filter(r => r.pos >= a && r.pos < b).map(r => txt(r)).join("\n");
 }
 // read one question again from the lines inside its region: points, sub-items, topic
 function rereadQuestion(q){
@@ -2853,9 +3015,11 @@ function rereadQuestion(q){
     its.forEach((x, k) => x.max = same == null ? null : Math.round((k < its.length - 1 ? Math.floor(same / its.length * 100) / 100 : same - Math.floor(same / its.length * 100) / 100 * (its.length - 1)) * 100) / 100);
   }
   const gone = new Set(old.map(i => i.id));
+  // a topic the teacher chose (or the test names) stays with the question
+  const kept = old.find(i => i.topic && !i.topicGuess);
   state.items = state.items.filter(i => !gone.has(i.id));
   state.students.forEach(st => gone.forEach(id => delete st.scores[id]));
-  state.items.splice(Math.min(at, state.items.length), 0, ...its.map(x => ({ ...x, id:nid(), q })));
+  state.items.splice(Math.min(at, state.items.length), 0, ...its.map(x => ({ ...x, id:nid(), q, ...(kept ? { topic:kept.topic, topicGuess:false } : {}) })));
   return true;
 }
 function renameQ(a, b){
@@ -2873,45 +3037,250 @@ async function rebuildCrops(){
     const c = (await pageOf(pv.page)).c;
     for (const b of pv.boxes.slice().sort((x, y) => x.top - y.top)){
       const y0 = Math.round(b.top * c.height), o = document.createElement("canvas"); o.width = c.width; o.height = Math.max(8, Math.min(Math.round(b.h * c.height), c.height - y0));
-      o.getContext("2d").drawImage(c, 0, y0, c.width, o.height, 0, 0, c.width, o.height);
+      const g = o.getContext("2d"); g.drawImage(c, 0, y0, c.width, o.height, 0, 0, c.width, o.height);
+      if (b.x0 != null){ g.fillStyle = "#fff"; g.fillRect(0, 0, Math.round(b.x0 * c.width), o.height); g.fillRect(Math.round(b.x1 * c.width), 0, c.width, o.height); }
       (nq[b.q] = nq[b.q] || []).push(trimCanvas(o));
     }
   }
   qCrops = nq; qShots = Object.fromEntries(Object.entries(nq).map(([q, cs]) => [q, cs[0].toDataURL("image/jpeg", 0.8)]));
 }
-/* a question starts here: the teacher taps the page. Inside a question it splits it; in an empty place it adds one. */
-async function ovSplitAt(fig, yFrac){
-  const page = +fig.dataset.pg, pv = pageViews.find(p => p.page === page); if (!pv) return;
-  // the cut goes on the table line next to the tap, when there is one
-  let top = yFrac, end = yFrac;
-  if (!pv.html && pageMode){
-    try { const c = (await pageOf(page)).c, rule = ruleAbove(c, yFrac * c.height + 16, 32); if (rule){ top = Math.max(0, rule.y - 1) / c.height; end = (rule.shared ? rule.y + 3 : rule.y - 3) / c.height; } } catch(e){}
+/* ---------- marking a question on the page: a frame that is put on the question and stretched to fit it ---------- */
+// ovFrame: { page, top, bot, x0, x1 } in parts of the page (x from the left). ovRe: the part of an existing question that is framed again.
+let ovFrame = null, ovRe = null, ovBusy = false, ovDrag = null, ovDragEnd = 0, ovOpenAt = null;
+const FULL0 = 0.03, FULL1 = 0.97, OV_EPS = 0.012;
+const pageEnd = pv => pv.html ? 0.975 : 0.96;
+/* every table line in a stretch of the page, from the top down (a long answer line "______" has no sides and is not one) */
+function rulesIn(c, ya, yb){
+  ya = Math.max(0, Math.round(ya)); yb = Math.min(c.height, Math.round(yb)); const h = yb - ya; if (h < 4) return [];
+  const x0 = Math.round(c.width * 0.03), w = Math.round(c.width * 0.94), d = c.getContext("2d", { willReadFrequently:true }).getImageData(x0, ya, w, h).data;
+  const vert = (xa, y1, y2) => { let best = 0; for (let x = Math.max(0, xa - 2); x <= Math.min(w - 1, xa + 2); x++){ let n = 0; for (let y = Math.max(0, y1); y <= Math.min(h - 1, y2); y++) if (dark(d, (y * w + x) * 4)) n++; best = Math.max(best, n); } return best; };
+  const out = [];
+  for (let y = 0; y < h; y++){
+    let run = 0, best = 0, end = 0; for (let x = 0; x < w; x++){ if (dark(d, (y * w + x) * 4)){ if (++run > best){ best = run; end = x; } } else run = 0; }
+    if (best <= w * 0.3) continue;
+    const xa = end - best + 1, xb = end, down = Math.max(vert(xa, y + 3, y + 11), vert(xb, y + 3, y + 11)), up = Math.max(vert(xa, y - 11, y - 3), vert(xb, y - 11, y - 3));
+    if (down < 7 && up < 7) continue;
+    const last = out[out.length - 1];
+    if (last && ya + y - last.y <= 3){ last.y = ya + y; last.shared = last.shared && down >= 7; continue; }     // a thick line is one line
+    out.push({ y:ya + y, shared: up >= 5 && down >= 7 });
   }
-  if (pv.boxes.some(b => !b.cont && Math.abs(b.top - top) < 0.012)){ ovNote = "כאן כבר מתחילה שאלה. מסמנים מקום אחר, או לוחצים על השאלה כדי לתקן אותה."; renderOverview(); return; }
-  const inside = pv.boxes.filter(b => top > b.top + 0.012 && top < b.top + b.h - 0.012).sort((a, b) => b.top - a.top)[0];
-  // the question just above (on this page, or the last one on the pages before)
-  const before = inside || pv.boxes.filter(b => b.top + b.h <= top + 0.012).sort((a, b) => b.top - a.top)[0]
-    || pageViews.filter(p => p.page < page).flatMap(p => p.boxes.slice().sort((a, b) => a.top - b.top)).slice(-1)[0];
-  let num = 1;
-  if (before){ if (!/^\d+$/.test(before.q)){ ovNote = "אחרי שאלת הבונוס אי אפשר להוסיף שאלה מכאן."; renderOverview(); return; } num = +before.q + 1; }
-  // the questions after it move one number down the line (only as far as the numbers are taken: 3→4, 4→5…)
-  let k = num; while (hasQ(k)) k++;
-  for (let j = k - 1; j >= num; j--) renameQ(String(j), String(j + 1));
-  const q = String(num);
-  let bottom;
-  if (inside){ bottom = inside.top + inside.h; inside.h = Math.max(0.01, end - inside.top); }
-  else { const next = pv.boxes.filter(b => b.top > top).sort((a, b) => a.top - b.top)[0]; bottom = next ? next.top : 0.96; }
-  pv.boxes.push({ q, top, h: Math.max(0.03, bottom - top) });
-  // what the question above had on the following pages now belongs to the new question
-  if (inside) pageViews.filter(p => p.page > page).forEach(p => p.boxes.forEach(b => { if (b.q === inside.q && b.cont) b.q = q; }));
-  const at = before ? state.items.map(i => String(i.q)).lastIndexOf(String(before.q)) + 1 : 0;
-  state.items.splice(at, 0, { id:nid(), q, sub:"", topic:"", level:"", max:null, desc:"", full:"" });
-  // both halves are read again from the lines that are now inside each of them
-  const readNew = rereadQuestion(q), readUp = inside ? rereadQuestion(String(inside.q)) : false;
-  await rebuildCrops();
-  const g = questionGroups().find(x => String(x.q) === q), pts = g && !g.its.some(i => i.max == null) ? fmt(g.max) + " נק׳" : "בלי ניקוד (לוחצים עליה וממלאים)";
-  ovNote = `✓ שאלה ${q} נוספה: ${pts}.` + (inside ? ` ${readUp ? "קראתי מחדש גם את" : "בדקו גם את"} שאלה ${inside.q} שמעליה.` : "") + (k > num ? ` השאלות שאחריה מוספרו מחדש.` : "") + " אפשר לסמן עוד שאלה, או ללחוץ \"סיום\".";
-  ovOpen = null; render(); save();
+  return out;
+}
+/* A finger is not a pen: an edge goes to the nearest line within reach. On a Word page: the line of a table row or the top of a
+   block, then the top of a paragraph inside a cell. On a picture of a page: a table line, then the edge of a question that is marked. */
+async function ovSnap(pv, fig, y, isEnd, reachPx){
+  const reach = (reachPx || 22) / Math.max(300, fig.clientHeight);
+  const near = (arr, r) => { let b = null; for (const v of arr) if (Math.abs(v - y) <= r && (b == null || Math.abs(v - y) < Math.abs(b - y))) b = v; return b; };
+  if (pv.html){ const c = pv.cuts || { rows:[], paras:[] }; return { y: near(c.rows, reach) ?? near(c.paras, reach * 0.6) ?? y }; }
+  try {
+    const c = (await pageOf(pv.page)).c, yy = y * c.height, rr = reach * c.height;
+    const r = rulesIn(c, yy - rr - 12, yy + rr + 12).filter(o => Math.abs(o.y - yy) <= rr).sort((p, q) => Math.abs(p.y - yy) - Math.abs(q.y - yy))[0];
+    // (the line itself stays in the picture of the question above it; a line both questions share stays in both)
+    if (r) return isEnd ? { y:Math.min(c.height, r.y + 3) / c.height, rule:true } : { y:Math.max(0, r.y - 1) / c.height, up:(r.shared ? r.y + 3 : r.y - 3) / c.height, rule:true };
+  } catch(e){}
+  return { y: near(pv.boxes.flatMap(b => [b.top, b.top + b.h]), reach * 0.7) ?? y };
+}
+// every part of every question as a stretch of the whole test (page + how far down the page)
+const ovSpans = () => pageViews.flatMap(pv => pv.boxes.map(x => ({ x, page:pv.page, from:pv.page + x.top, to:pv.page + x.top + x.h })));
+/* the frame that opens where the page was tapped: a whole table row; otherwise from the tap down to the end of the question
+   that was tapped into, or to where the next question starts */
+async function ovGuess(pv, fig, y){
+  const A = pv.page + y, all = ovSpans().filter(o => o.page === pv.page);
+  const inside = all.find(o => o.from < A && o.to > A), next = all.filter(o => !o.x.cont && o.from > A + OV_EPS).sort((p, q) => p.from - q.from)[0];
+  const limit = Math.min(inside ? inside.to - pv.page : pageEnd(pv), next ? next.from - pv.page : 1, inside || next ? 1 : y + 0.2);
+  if (pv.html){
+    const tr = ((pv.cuts || {}).trs || []).find(t => y >= t[0] && y < t[1]);
+    if (tr) return { top:tr[0], bot:tr[1] };
+    const sn = await ovSnap(pv, fig, y, false); return { top:sn.y, bot:Math.max(limit, sn.y + 0.03) };
+  }
+  const sn = await ovSnap(pv, fig, y, false); let bot = Math.max(limit, sn.y + 0.03);
+  // in a table, the frame ends on the next line of the table
+  if (sn.rule){ try { const c = (await pageOf(pv.page)).c, r = rulesIn(c, (sn.y + 0.02) * c.height, bot * c.height)[0]; if (r) bot = Math.min(c.height, r.y + 3) / c.height; } catch(e){} }
+  return { top:sn.y, bot, up:sn.up };
+}
+function ovPlaceFrame(){
+  const el = document.querySelector("#overview .ovframe"), f = ovFrame; if (!el || !f) return;
+  el.style.top = (f.top * 100).toFixed(3) + "%"; el.style.height = ((f.bot - f.top) * 100).toFixed(3) + "%";
+  el.style.left = (f.x0 * 100).toFixed(3) + "%"; el.style.width = ((f.x1 - f.x0) * 100).toFixed(3) + "%";
+  // the handles of the sides stay in the part of the frame that is on the screen
+  const r = el.getBoundingClientRect(), a = Math.max(r.top, 70), b = Math.min(r.bottom, innerHeight - 110), mid = b - a > 40 ? (a + b) / 2 - r.top : r.height / 2;
+  el.classList.toggle("small", r.height < 70 || r.width < 120);     // a small frame: only the four circles of the sides, so they do not sit on each other
+  el.querySelectorAll('[data-h="l"],[data-h="r"]').forEach(h => { h.style.top = mid + "px"; });
+  // "אישור" and "ביטול" go with the frame: under it; with no room on the page there, above it; else inside its bottom
+  const tb = el.parentNode.querySelector(".ovtools");
+  if (tb){
+    const pr = el.parentNode.getBoundingClientRect(), th = tb.offsetHeight, tw = tb.offsetWidth, gap = 24, top = r.top - pr.top, bot = r.bottom - pr.top;
+    const y = bot + gap + th <= pr.height - 4 ? bot + gap : top - gap - th >= 4 ? top - gap - th : Math.max(4, bot - gap - th);
+    tb.style.top = y + "px"; tb.style.left = Math.min(pr.width - tw - 4, Math.max(4, (r.left + r.right) / 2 - pr.left - tw / 2)) + "px";
+  }
+}
+function ovDrawFrame(){
+  document.querySelectorAll("#overview .ovframe, #overview .ovtools").forEach(x => x.remove());
+  const fig = ovFrame && document.querySelector(`#overview .ovpage[data-pg="${ovFrame.page}"]`); if (!fig) return;
+  fig.insertAdjacentHTML("beforeend", `<div class="ovframe"><span>✥ ${ovRe ? `שאלה ${esc(ovRe.q)}` : "שאלה חדשה"}</span>${["t", "b", "l", "r", "tl", "tr", "bl", "br"].map(h => `<i data-h="${h}"></i>`).join("")}</div><div class="ovtools"><button type="button" class="ok" data-bar="ok">✓ אישור</button><button type="button" data-bar="undo">✕ ביטול</button></div>`);
+  ovPlaceFrame();
+}
+addEventListener("scroll", () => { if (ovFrame && !ovDrag) ovPlaceFrame(); }, { passive:true });
+// the question just above a new frame, when the frame is on a later page than that question's start: the frame may be the rest of it
+function ovContQ(){
+  const f = ovFrame; if (!f || ovRe) return null;
+  const prev = qStartList().filter(x => x.pos < f.page + f.top - OV_EPS).pop();
+  return prev && Math.floor(prev.pos) < f.page ? prev.q : null;
+}
+/* while marking, the instructions and the buttons stay at the bottom of the screen (the top of the overview is far above on a phone) */
+function ovBar(){
+  let bar = $("#ovBar");
+  if (!ovAdd){ if (bar) bar.remove(); return; }
+  if (!bar){ bar = document.createElement("div"); bar.id = "ovBar"; bar.setAttribute("role", "status"); bar.dir = "rtl"; document.body.appendChild(bar); }
+  const cq = ovContQ();
+  bar.innerHTML = (ovNote ? `<div class="ovbar-note">${esc(ovNote)}</div>` : "") + (ovFrame
+    ? `<div class="ovbar-step"><b>↕</b><span>${ovRe ? `שאלה ${esc(ovRe.q)}: ` : ""}גוררים את המסגרת אל השאלה, ומותחים מהעיגולים עד שהיא מכסה אותה בדיוק</span></div><div class="ovbar-btns"><button type="button" class="btn primary" data-bar="ok">✓ אישור</button>${cq != null ? `<button type="button" class="btn" data-bar="cont">זה המשך של שאלה ${esc(cq)}</button>` : ""}<button type="button" class="btn" data-bar="undo">✕ ביטול</button></div>`
+    : `<div class="ovbar-step"><b>☝</b><span>${ovOpen != null ? "ממלאים בכרטיס ניקוד, סעיפים ונושא. לשאלה נוספת לוחצים על הדף" : "לוחצים על הדף במקום שבו השאלה <u>מתחילה</u>, ונפתחת מסגרת שאפשר לגרור"}</span><button type="button" class="btn primary" data-bar="done">✓ סיום</button></div>`);
+}
+const ovStop = () => { ovAdd = false; ovFrame = null; ovRe = null; ovDrag = null; };
+document.addEventListener("click", e => {
+  const b = e.target.closest("#ovBar [data-bar], .ovtools [data-bar]"); if (!b || ovBusy) return;
+  const a = b.dataset.bar;
+  if (a === "done"){ ovStop(); ovNote = ""; renderOverview(); }
+  else if (a === "undo"){ if (ovRe && !ovRe.stay) ovStop(); ovFrame = null; ovRe = null; ovNote = ""; renderOverview(); }
+  else if (a === "ok") ovApply(null);
+  else if (a === "cont") ovApply(ovContQ());
+});
+/* stretching the frame: every circle moves the edges it sits on; near the top or the bottom of the screen the page rolls on */
+function ovDragMove(){
+  const el = document.querySelector("#overview .ovframe"), f = ovFrame, d = ovDrag; if (!el || !f || !d) return;
+  const r = el.parentNode.getBoundingClientRect(), cl = (v, a, b) => Math.min(b, Math.max(a, v));
+  if (d.h === "m"){
+    // the whole frame goes with the finger, in its size; a frame as wide as the page only goes up and down
+    const h = f.bot - f.top, w = f.x1 - f.x0;
+    f.top = cl((d.y - r.top) / r.height - d.gy, 0, 1 - h); f.bot = f.top + h; f.up = null;
+    if (!d.lockX){ f.x0 = cl((d.x - r.left) / r.width - d.gx, 0, 1 - w); f.x1 = f.x0 + w; }
+    ovPlaceFrame(); return;
+  }
+  const y = cl((d.y - r.top) / r.height, 0, 1), x = cl((d.x - r.left) / r.width, 0, 1), minH = 16 / r.height, minW = 56 / r.width;
+  if (d.h.includes("t")){ f.top = Math.min(y, f.bot - minH); f.up = null; }
+  if (d.h.includes("b")) f.bot = Math.max(y, f.top + minH);
+  if (d.h.includes("l")) f.x0 = Math.min(x, f.x1 - minW);
+  if (d.h.includes("r")) f.x1 = Math.max(x, f.x0 + minW);
+  ovPlaceFrame();
+}
+function ovDragLoop(){
+  const d = ovDrag; if (!d) return;
+  if (/[tbm]/.test(d.h)){ const lo = 100, hi = innerHeight - 170, dy = d.y < lo ? -Math.ceil((lo - d.y) / 14) : d.y > hi ? Math.ceil((d.y - hi) / 14) : 0; if (dy){ scrollBy(0, Math.max(-9, Math.min(9, dy))); ovDragMove(); } }
+  requestAnimationFrame(ovDragLoop);
+}
+document.addEventListener("pointerdown", e => {
+  const fr = e.target.closest && e.target.closest(".ovframe"); if (!fr || !ovFrame || ovBusy || (e.pointerType === "mouse" && e.button !== 0)) return;
+  const h = e.target.closest(".ovframe [data-h]"), grip = h || fr, f = ovFrame, r = fr.parentNode.getBoundingClientRect();   // (the page itself also has a data-h)
+  e.preventDefault(); try { grip.setPointerCapture(e.pointerId); } catch(er){}
+  // a circle stretches its edges ("t", "br"…); the frame itself ("m") is moved, held where it was taken
+  ovDrag = { h:h ? h.dataset.h : "m", id:e.pointerId, x:e.clientX, y:e.clientY, gx:(e.clientX - r.left) / r.width - f.x0, gy:(e.clientY - r.top) / r.height - f.top, lockX:f.x0 <= FULL0 + 0.02 && f.x1 >= FULL1 - 0.02 };
+  grip.classList.add("on");
+  requestAnimationFrame(ovDragLoop);
+});
+document.addEventListener("pointermove", e => { if (!ovDrag || e.pointerId !== ovDrag.id) return; e.preventDefault(); ovDrag.x = e.clientX; ovDrag.y = e.clientY; ovDragMove(); }, { passive:false });
+const ovDragStop = async e => {
+  const d = ovDrag; if (!d || e.pointerId !== d.id) return;
+  ovDrag = null; ovDragEnd = Date.now(); document.querySelectorAll(".ovframe.on, .ovframe i.on").forEach(x => x.classList.remove("on"));
+  // an edge that was let go right next to a line goes onto the line
+  const f = ovFrame, pv = f && pageViews.find(p => p.page === f.page), fig = document.querySelector(`#overview .ovpage[data-pg="${f ? f.page : 0}"]`); if (!pv || !fig) return;
+  if (d.h === "m"){
+    const h = f.bot - f.top, sn = await ovSnap(pv, fig, f.top, false, 6);
+    if (ovFrame === f){ f.top = Math.max(0, sn.y); f.up = sn.up; f.bot = Math.min(1, f.top + h); const sb = await ovSnap(pv, fig, f.bot, true, 6); if (ovFrame === f && sb.y > f.top + 0.01) f.bot = sb.y; }
+  }
+  if (d.h.includes("t")){ const sn = await ovSnap(pv, fig, f.top, false, 6); if (ovFrame === f && sn.y < f.bot - 0.01){ f.top = sn.y; f.up = sn.up; } }
+  if (d.h.includes("b")){ const sn = await ovSnap(pv, fig, f.bot, true, 6); if (ovFrame === f && sn.y > f.top + 0.01) f.bot = sn.y; }
+  if (ovFrame === f) ovPlaceFrame();
+};
+document.addEventListener("pointerup", ovDragStop); document.addEventListener("pointercancel", ovDragStop);
+document.addEventListener("touchstart", e => { if (e.target.closest && e.target.closest(".ovframe")) e.preventDefault(); }, { passive:false });
+document.addEventListener("touchmove", e => { if (ovDrag) e.preventDefault(); }, { passive:false });
+document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest(".ovframe")) e.preventDefault(); });
+async function ovTap(fig, yFrac){
+  const page = +fig.dataset.pg, pv = pageViews.find(p => p.page === page); if (!pv || ovBusy || (ovRe && !ovRe.stay)) return;
+  ovBusy = true;
+  try {
+    const g = await ovGuess(pv, fig, Math.min(0.999, Math.max(0, yFrac)));
+    const was = ovRe, hadPop = ovOpen != null; ovRe = null; ovNote = ""; ovOpen = null;
+    ovFrame = { page, top:g.top, bot:Math.min(1, Math.max(g.bot, g.top + 0.02)), up:g.up, x0:FULL0, x1:FULL1 };
+    // a tap on a question that is already marked there: its own frame opens, to be stretched
+    const hit = pv.boxes.find(x => !x.cont && x.top >= ovFrame.top - OV_EPS && x.top + x.h <= ovFrame.bot + OV_EPS);
+    if (hit){ ovRe = { q:hit.q, cont:false, stay:true }; ovFrame = { page, top:hit.top, bot:hit.top + hit.h, x0:hit.x0 ?? FULL0, x1:hit.x1 ?? FULL1 }; }
+    if (hit || was || hadPop) renderOverview(); else { ovDrawFrame(); ovBar(); }
+  } finally { ovBusy = false; }
+}
+/* The frame becomes a question (or the new borders of a part of an existing one, or one more part of the question above).
+   A question that comes before it ends where the frame starts, a question that comes after it starts where the frame ends,
+   and every question whose lines changed is read again. Two questions side by side do not touch each other. */
+async function ovApply(contOf){
+  const f = ovFrame, re = ovRe; if (!f || ovBusy) return;
+  ovBusy = true;
+  try {
+    const pv = pageViews.find(p => p.page === f.page), A = f.page + f.top, EPS = OV_EPS;
+    const full = f.x0 <= FULL0 + 0.02 && f.x1 >= FULL1 - 0.02, fx = full ? { x0:0, x1:1 } : { x0:f.x0, x1:f.x1 };
+    const anchor = document.querySelector(`#overview .ovpage[data-pg="${f.page}"]`), y0 = anchor ? anchor.getBoundingClientRect().top : null;
+    // the page stays where it is on the screen, also when the panels above it change their height
+    const show = () => { render(); const g = y0 != null && document.querySelector(`#overview .ovpage[data-pg="${f.page}"]`); if (g) scrollBy(0, g.getBoundingClientRect().top - y0); };
+    const saved = JSON.stringify(pageViews.map(p => p.boxes)), undo = () => { const o = JSON.parse(saved); pageViews.forEach((p, i) => p.boxes = o[i]); };
+    const fail = msg => { undo(); ovNote = msg; ovDrawFrame(); ovBar(); };       // the frame stays, to be fixed
+    const order = qStartList().map(x => x.q), text0 = Object.fromEntries(order.map(q => [q, bandText(q)]));
+    const own = re ? re.q : contOf, isCont = re ? !!re.cont : contOf != null;
+    if (re) pv.boxes = pv.boxes.filter(x => !(x.q === re.q && !!x.cont === !!re.cont));
+    // one more part of the question above: it comes instead of the part that question already had under the frame
+    if (contOf != null) pv.boxes = pv.boxes.filter(x => !(x.q === contOf && x.cont && x.top < f.bot - EPS && x.top + x.h > f.top + EPS));
+    const st = Object.fromEntries(qStartList().map(x => [x.q, x]));
+    // which questions come before the framed one: by their order when it is an existing question, by where they start when it is new
+    const before = q2 => own != null ? order.indexOf(q2) < order.indexOf(own) : !!st[q2] && (st[q2].pos < A - EPS || (st[q2].pos <= A + EPS && st[q2].x0 >= fx.x1 - 0.03));
+    const meets = x => { const a0 = x.x0 ?? 0, a1 = x.x1 ?? 1; return Math.min(a1, fx.x1) - Math.max(a0, fx.x0) > 0.25 * Math.min(a1 - a0, fx.x1 - fx.x0); };
+    let covered = null, above = null;
+    for (const p2 of pageViews){
+      const keep = [];
+      for (const x of p2.boxes){
+        if (x.q === own){ keep.push(x); continue; }                          // the other parts of the same question stay as they are
+        const early = before(x.q);
+        if (p2.page !== f.page){ if (!(early && p2.page > f.page)) keep.push(x); continue; }   // (see below: what an earlier question had further on)
+        if (!meets(x)){ keep.push(x); continue; }                            // side by side
+        const from = x.top, to = x.top + x.h;
+        if (early){
+          if (to <= f.top + EPS) keep.push(x);                               // all of it is above the frame
+          else if (from < f.top - EPS){ x.h = Math.max(0.01, (f.up ?? f.top) - x.top); delete x.end; keep.push(x); }   // it ends where the frame starts
+          continue;                                                          // what it had under the frame or after it is no longer its own
+        }
+        if (from >= f.bot - EPS) keep.push(x);                               // all of it is below the frame
+        else if (from < f.top - EPS){ above = x.q; keep.push(x); }
+        else if (x.cont || to <= f.bot + EPS){ covered = x.q; keep.push(x); }   // a whole question lies under the frame
+        else { x.h = to - f.bot; x.top = f.bot; keep.push(x); }             // it starts where the frame ends
+      }
+      p2.boxes = keep;
+    }
+    if (covered != null) return fail(`המסגרת מכסה את כל שאלה ${covered}. מקטינים את המסגרת; או, כדי לאחד את שאלה ${covered} עם השאלה שמעליה: מבטלים, לוחצים על שאלה ${covered} ובוחרים "מחיקה / איחוד למעלה".`);
+    if (above != null || (isCont && st[own] && A <= st[own].pos)) return fail(`המסגרת נכנסת למקום של שאלה ${above ?? own}, שמתחילה מעליה. מזיזים את המסגרת כך ששאלה ${own} תישאר לפני השאלה שאחריה.`);
+    let q = own, renum = false;
+    if (own == null){
+      const prev = qStartList().filter(x => before(x.q)).pop();               // the question just before the frame
+      let num = 1;
+      if (prev){ if (!/^\d+$/.test(prev.q)) return fail("אחרי שאלת הבונוס אי אפשר להוסיף שאלה מכאן."); num = +prev.q + 1; }
+      // the questions after it move one number down the line (only as far as the numbers are taken: 3→4, 4→5…)
+      let k = num; while (hasQ(k)) k++;
+      for (let j = k - 1; j >= num; j--){ renameQ(String(j), String(j + 1)); if (String(j) in text0){ text0[j + 1] = text0[j]; delete text0[j]; } }
+      renum = k > num; q = String(num);
+      const at = prev ? state.items.map(i => String(i.q)).lastIndexOf(String(prev.q)) + 1 : 0;
+      state.items.splice(at, 0, { id:nid(), q, sub:"", topic:"", level:"", max:null, desc:"", full:"" });
+    }
+    const box = { q, top:f.top, h:f.bot - f.top, end:true }; if (isCont) box.cont = true; if (!full){ box.x0 = f.x0; box.x1 = f.x1; }
+    pv.boxes.push(box);
+    if (re && !re.cont && qStartList().map(x => x.q).join(",") !== order.join(",")) return fail(`אי אפשר להעביר את שאלה ${q} אל מעבר לשאלה אחרת. המסגרת שלה נשארת בין השאלה שלפניה לשאלה שאחריה.`);
+    // every question whose lines changed is read again from the lines that are now inside it
+    const reread = [];
+    if (own == null || bandText(q) !== text0[q]) rereadQuestion(q);
+    for (const x of qStartList()) if (x.q !== q && x.q in text0 && bandText(x.q) !== text0[x.q] && rereadQuestion(x.q)) reread.push(x.q);
+    await rebuildCrops();
+    const g = questionGroups().find(x => String(x.q) === q), pts = g && !g.its.some(i => i.max == null) ? fmt(g.max) + " נק׳" : "בלי ניקוד, ממלאים בכרטיס";
+    ovNote = (re ? `✓ המסגרת של שאלה ${q} עודכנה (${pts}).` : contOf != null ? `✓ החלק צורף לשאלה ${q} (${pts}).` : `✓ שאלה ${q} סומנה: ${pts}.`) + (reread.length ? ` שאלה ${reread.join(", ")} נקראה מחדש.` : "") + (renum ? " השאלות שאחריה מוספרו מחדש." : "");
+    ovFrame = null; ovRe = null; if (re && !re.stay) ovAdd = false;
+    // the card of the question opens on it, to fill in points, parts and topic
+    ovOpen = q; ovOpenAt = { page:f.page, cont:isCont }; show(); save();
+  } finally { ovBusy = false; }
 }
 async function ovRemoveQuestion(qn){
   if (!confirm(`למחוק את שאלה ${qn} מהמיפוי? השטח שלה בדף יצורף לשאלה שמעליה.`)) return;
@@ -2920,7 +3289,7 @@ async function ovRemoveQuestion(qn){
     const mine = pv.boxes.filter(b => b.q === qn);
     for (const m of mine){
       const up = pv.boxes.filter(b => b !== m && b.q !== qn && b.top < m.top).sort((a, b) => b.top - a.top)[0];
-      if (up){ up.h = Math.max(up.h, m.top + m.h - up.top); if (!m.cont && upQ == null) upQ = up.q; }
+      if (up){ up.h = Math.max(up.h, m.top + m.h - up.top); if (m.end) up.end = true; else delete up.end; if (!m.cont && upQ == null) upQ = up.q; }
     }
     pv.boxes = pv.boxes.filter(b => b.q !== qn);
   }
@@ -2942,13 +3311,13 @@ function ovPopHtml(q){
     <label>סעיפים <select data-pf="nsubs">${[0,2,3,4,5,6,7,8].map(n => `<option value="${n}"${n === q.subs.length ? " selected" : ""}>${n ? n + " סעיפים" : "בלי סעיפים"}</option>`).join("")}</select></label>
     ${noSub ? `<label>נקודות <input type="number" min="0" step="0.5" data-pf="pts" value="${q.pts ?? ""}"></label>`
       : `<div class="ovsubs">${q.subs.map((sb, k) => `<label>${esc(sb.letter)}. <input type="number" min="0" step="0.5" data-pf="sp" data-k="${k}" value="${sb.pts ?? ""}"></label>`).join("")}</div>`}
-    <div class="ovpop-f"><button type="button" class="btn" data-psplit title="שאלה נוספת מתחילה בתוך השאלה הזו">✂ פיצול</button><button type="button" class="btn" data-pdel title="השטח שלה יצורף לשאלה שמעליה">מחיקה / איחוד למעלה</button><button type="button" class="btn" data-pfull>עורך מלא</button></div>
+    <div class="ovpop-f"><button type="button" class="btn" data-pmark title="מותחים את המסגרת של השאלה על הדף: למעלה, למטה ולצדדים">↕ התאמת המסגרת</button><button type="button" class="btn" data-psplit title="שאלה נוספת מתחילה בתוך השאלה הזו">✂ פיצול</button><button type="button" class="btn" data-pdel title="השטח שלה יצורף לשאלה שמעליה">מחיקה / איחוד למעלה</button><button type="button" class="btn" data-pfull>עורך מלא</button></div>
   </div>`;
 }
 function ovShowPop(){
   document.querySelectorAll(".ovpop").forEach(x => x.remove());
   if (ovOpen == null) return;
-  const box = document.querySelector(`.ovbox[data-ovq="${CSS.escape(ovOpen)}"]`); if (!box) { ovOpen = null; return; }
+  const box = (ovOpenAt && document.querySelector(`.ovbox[data-ovq="${CSS.escape(ovOpen)}"][data-pg="${ovOpenAt.page}"]`)) || document.querySelector(`.ovbox[data-ovq="${CSS.escape(ovOpen)}"]`); if (!box) { ovOpen = null; return; }
   eQs = editorFromItems();
   const q = eQs.find(z => z.q === ovOpen); if (!q) return;
   if (!$("#wTopics").children.length) $("#wTopics").innerHTML = WTOPICS.map(t => `<option value="${esc(t)}">`).join("");
@@ -2961,22 +3330,31 @@ function ovShowPop(){
 }
 $("#overview").addEventListener("click", e => {
   if (e.target.closest("#ovEditBtn")){ openTestEditor(); return; }
-  if (e.target.closest("#ovAddBtn")){ ovAdd = !ovAdd; ovOpen = null; ovNote = ""; renderOverview(); return; }
-  if (e.target.closest("[data-psplit]")){ ovAdd = true; ovOpen = null; ovNote = ""; renderOverview(); return; }
-  if (ovAdd){
-    const fig = e.target.closest(".ovpage"); if (!fig) return;
-    const r = fig.getBoundingClientRect(); ovSplitAt(fig, (e.clientY - r.top) / r.height); return;
+  if (e.target.closest("#ovAddBtn")){ const on = !ovAdd; ovStop(); ovAdd = on; ovOpen = null; ovNote = ""; renderOverview(); return; }
+  if (e.target.closest("[data-psplit]")){ ovStop(); ovAdd = true; ovOpen = null; ovNote = ""; renderOverview(); return; }
+  if (e.target.closest("[data-pmark]")){
+    // the frame opens on the part of the question that was tapped (a question may run over two pages)
+    const at = ovOpenAt || {}, pv = pageViews.find(p => p.page === at.page && p.boxes.some(x => x.q === ovOpen)) || pageViews.find(p => p.boxes.some(x => x.q === ovOpen && !x.cont));
+    const bx = pv && (pv.boxes.find(x => x.q === ovOpen && !!x.cont === !!at.cont) || pv.boxes.find(x => x.q === ovOpen)); if (!bx) return;
+    ovStop(); ovAdd = true; ovRe = { q:ovOpen, cont:!!bx.cont }; ovFrame = { page:pv.page, top:bx.top, bot:bx.top + bx.h, x0:bx.x0 ?? FULL0, x1:bx.x1 ?? FULL1 };
+    ovOpen = null; ovNote = ""; renderOverview(); return;
   }
   if (e.target.closest("[data-pdel]")){ ovRemoveQuestion(ovOpen); return; }
-  if (e.target.closest("[data-pclose]")){ ovOpen = null; ovShowPop(); document.querySelectorAll(".ovbox.sel").forEach(b => b.classList.remove("sel")); return; }
+  if (e.target.closest("[data-pclose]")){ ovOpen = null; ovShowPop(); ovBar(); document.querySelectorAll(".ovbox.sel").forEach(b => b.classList.remove("sel")); return; }
   if (e.target.closest("[data-pfull]")){
-    const qn = ovOpen; ovOpen = null; ovShowPop(); openEditor("fix");
+    const qn = ovOpen; ovOpen = null; if (ovAdd){ ovStop(); ovNote = ""; renderOverview(); } else ovShowPop(); openEditor("fix");
     const i = eQs.findIndex(q => q.q === qn), row = document.querySelectorAll("#bRows .brow")[i];
     if (row){ row.scrollIntoView({ behavior:"smooth", block:"center" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1600); }
     return;
   }
   if (e.target.closest(".ovpop")) return;
+  if (ovAdd){
+    if (e.target.closest(".ovframe,.ovtools") || Date.now() - ovDragEnd < 400) return;
+    const fig = e.target.closest(".ovpage"); if (!fig) return;
+    const r = fig.getBoundingClientRect(); ovTap(fig, (e.clientY - r.top) / r.height); return;
+  }
   const b = e.target.closest("[data-ovq]"); if (!b) return;
+  ovOpenAt = { page:+b.dataset.pg, cont:b.dataset.cont === "1" };
   ovOpen = ovOpen === b.dataset.ovq ? null : b.dataset.ovq; ovShowPop();
   if (ovOpen == null) document.querySelectorAll(".ovbox.sel").forEach(x => x.classList.remove("sel"));
 });
