@@ -571,7 +571,7 @@ footer{padding-top:18px}
   <div class="msg" id="expMsg"></div>
 </section>
 </main>
-<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 24.12.26-א</span></footer>
+<footer>הכול רץ בדפדפן – הקבצים לא נשלחים לשום שרת. הטיוטה נשמרת אוטומטית במחשב הזה.<br><span style="opacity:.7">גרסה 24.12.26-ב</span></footer>
 
 <script>
 "use strict";
@@ -592,16 +592,26 @@ const LIBS = {
   exceljs: "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js",
   jszip:   "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
   tesseract: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
-  docxview: "https://cdn.jsdelivr.net/npm/docx-preview@0.3.5/dist/docx-preview.min.js"
+  // the Word page view and the test editor need this one: the site's own copy first (a school network may block the outside address)
+  docxview: ["lib/docx-preview.min.js", "https://cdn.jsdelivr.net/npm/docx-preview@0.3.5/dist/docx-preview.min.js"]
 };
 const loaded = {};
-function loadLib(key){
-  if (!loaded[key]) loaded[key] = new Promise((res, rej) => {
-    const s = document.createElement("script");
-    s.src = LIBS[key]; s.onload = res;
-    s.onerror = () => { delete loaded[key]; rej(new Error("לא הצלחתי לטעון רכיב (" + key + "). בדקו חיבור לאינטרנט.")); };
+// one address; with ms, an address that does not answer in time counts as failed (so the next one gets its turn)
+function loadScript(src, ms){
+  return new Promise((res, rej) => {
+    const s = document.createElement("script"); let done = false, t = 0;
+    const end = ok => { if (done) return; done = true; clearTimeout(t); if (ok) res(); else { s.remove(); rej(new Error(src)); } };
+    if (ms) t = setTimeout(() => end(false), ms);
+    s.src = src; s.onload = () => end(true); s.onerror = () => end(false);
     document.head.appendChild(s);
   });
+}
+function loadLib(key){
+  if (!loaded[key]) loaded[key] = (async () => {
+    const all = [].concat(LIBS[key]);
+    for (let i = 0; i < all.length; i++){ try { await loadScript(all[i], i < all.length - 1 ? 12000 : 0); return; } catch(e){} }
+    delete loaded[key]; throw new Error("לא הצלחתי לטעון רכיב (" + key + "). בדקו חיבור לאינטרנט.");
+  })();
   return loaded[key];
 }
 
@@ -1283,7 +1293,8 @@ async function buildDocxPages(buf){
   await new Promise(r => setTimeout(r, 60));
   await applyDocxDirs(secs);
   // the places are measured once the pictures and the fonts are in (they move the lines)
-  await Promise.all([...host.querySelectorAll("img")].map(im => im.decode ? im.decode().catch(() => {}) : null).concat(document.fonts && document.fonts.ready ? [document.fonts.ready.catch(() => {})] : []));
+  // (never for long: a font that a filtered network holds back must not hold the pages back)
+  await Promise.race([new Promise(r => setTimeout(r, 2500)), Promise.all([...host.querySelectorAll("img")].map(im => im.decode ? im.decode().catch(() => {}) : null).concat(document.fonts && document.fonts.ready ? [document.fonts.ready.catch(() => {})] : []))]);
   const groups = questionGroups().filter(g => /^\d+$/.test(g.q));
   const norm = t => unreverse(normalize(String(t || "")).replace(/\s+/g, " ").trim());
   const paras = [];
@@ -1507,16 +1518,26 @@ function insightsHtml(){
     <div class="insnotes"><h4>${notes.length ? "כדאי לבדוק" : "נראה טוב"}</h4>${notes.length ? "<ul>" + notes.map(n => `<li>${esc(n)}</li>`).join("") + "</ul>" : "<p>לכל הסעיפים יש ניקוד ונושא, והסכום מסתדר.</p>"}</div></div>`;
 }
 const QCOL = ["#2C7673", "#B9533A", "#6C5BA7", "#B8860B", "#2F6DB5", "#A23B72"];
+/* pagesState: where the pictures of the pages stand. "off" no test file in hand; "loading" being drawn; "slow" still not here;
+   "failed" could not be drawn; "" drawn (or, with no pages, the test was changed in the editor and they no longer match). */
+let pagesState = "off", pagesRun = 0;
 function renderOverview(){
   const el = $("#overview"); if (!el) return;
-  if (!pageViews.length || !state.items.length){ el.classList.add("hidden"); el.innerHTML = ""; ovStop(); ovBar(); return; }
+  const noPages = !pageViews.length;
+  // without pages the top of the overview still shows, so "עריכת המבחן" is always within reach once a test file was read
+  if (!state.items.length || (noPages && (pagesState === "off" || !(lastDocx || pageMode)))){ el.classList.add("hidden"); el.innerHTML = ""; ovStop(); ovBar(); return; }
+  if (noPages) ovStop();
   const qs = questionGroups(), by = Object.fromEntries(qs.map((g, i) => [g.q, { g, i }]));
   const topics = new Set(state.items.map(i => i.topic).filter(Boolean));
   const total = sumMax(), ok = Math.abs(total - 100) < 0.01;
   let nBox = 0;
-  let h = `<div class="ovhead"><button type="button" class="btn primary" id="ovEditBtn">✏️ עריכת המבחן</button><button type="button" class="btn${ovAdd ? " primary" : ""}" id="ovAddBtn">${ovAdd ? "✓ סיום הסימון" : "✂ סימון שאלה על הדף"}</button><h3>כך קראתי את המבחן</h3><p class="legend" style="margin:0">כל שאלה מסומנת על הדף עצמו, עם הניקוד והנושא שזיהיתי. לוחצים על שאלה, ומתקנים במקום: נושא, סעיפים, ניקוד, וגם את המסגרת שלה. שאלה שחסרה, או שתי שאלות שנקראו כאחת? "סימון שאלה על הדף": לוחצים על הדף, גוררים את המסגרת שנפתחת אל השאלה ומותחים אותה מהעיגולים, ואחרי "אישור" ממלאים בכרטיס ניקוד, סעיפים ונושא.</p>${ovAdd ? `<div class="ovmode">✂ ${ovRe ? `מתאימים את המסגרת של שאלה ${esc(ovRe.q)}` : "לוחצים על הדף במקום שבו השאלה מתחילה"}. המסגרת נגררת ונמתחת, ושום דבר לא נוסף לפני "אישור". ההוראות מופיעות בתחתית המסך.</div>` : (ovNote ? `<div class="ovnote">${esc(ovNote)}</div>` : "")}</div>
-  <div class="ovstats"><div><b>${qs.length}</b><span>שאלות</span></div><div><b>${state.items.length}</b><span>סעיפים לניקוד</span></div><div class="${ok ? "good" : "warn"}"><b>${fmt(total)}</b><span>נקודות${ok ? " ✓" : ""}</span></div><div><b>${topics.size}</b><span>נושאים</span></div><div><b>${pageViews.length}</b><span>עמודים</span></div></div>
+  let h = `<div class="ovhead"><button type="button" class="btn primary" id="ovEditBtn">✏️ עריכת המבחן</button>${noPages ? "" : `<button type="button" class="btn${ovAdd ? " primary" : ""}" id="ovAddBtn">${ovAdd ? "✓ סיום הסימון" : "✂ סימון שאלה על הדף"}</button>`}<h3>כך קראתי את המבחן</h3><p class="legend" style="margin:0">${noPages ? `את המבחן עצמו (מלל, שאלות, ניקוד, תמונות) עורכים ב"עריכת המבחן".` : `כל שאלה מסומנת על הדף עצמו, עם הניקוד והנושא שזיהיתי. לוחצים על שאלה, ומתקנים במקום: נושא, סעיפים, ניקוד, וגם את המסגרת שלה. שאלה שחסרה, או שתי שאלות שנקראו כאחת? "סימון שאלה על הדף": לוחצים על הדף, גוררים את המסגרת שנפתחת אל השאלה ומותחים אותה מהעיגולים, ואחרי "אישור" ממלאים בכרטיס ניקוד, סעיפים ונושא.`}</p>${ovAdd ? `<div class="ovmode">✂ ${ovRe ? `מתאימים את המסגרת של שאלה ${esc(ovRe.q)}` : "לוחצים על הדף במקום שבו השאלה מתחילה"}. המסגרת נגררת ונמתחת, ושום דבר לא נוסף לפני "אישור". ההוראות מופיעות בתחתית המסך.</div>` : (ovNote ? `<div class="ovnote">${esc(ovNote)}</div>` : "")}</div>
+  <div class="ovstats"><div><b>${qs.length}</b><span>שאלות</span></div><div><b>${state.items.length}</b><span>סעיפים לניקוד</span></div><div class="${ok ? "good" : "warn"}"><b>${fmt(total)}</b><span>נקודות${ok ? " ✓" : ""}</span></div><div><b>${topics.size}</b><span>נושאים</span></div>${noPages ? "" : `<div><b>${pageViews.length}</b><span>עמודים</span></div>`}</div>
   ${insightsHtml()}
+  ${noPages ? `<div class="ovnote ovnopages">${pagesState === "loading" ? '<span class="spinner"></span> מצייר את דפי המבחן… בינתיים אפשר כבר לפתוח את "עריכת המבחן".'
+      : pagesState === "slow" ? '<span class="spinner"></span> דפי המבחן עדיין לא הגיעו, כנראה בגלל הרשת. המיפוי עובד כרגיל, ואפשר לפתוח את "עריכת המבחן".'
+      : pagesState === "failed" ? 'לא הצלחתי להציג כאן את דפי המבחן. המיפוי ו"עריכת המבחן" עובדים כרגיל; רק הסימון על הדף עצמו לא זמין במבחן הזה.'
+      : 'המבחן השתנה בעריכה, ולכן דפי המקור כבר לא מוצגים כאן. ממשיכים ב"עריכת המבחן".'}</div>` : ""}
   <div class="ovpages">`;
   for (const pv of pageViews){
     h += pv.html
@@ -1539,7 +1560,7 @@ function renderOverview(){
   fitDocPages();
   el.classList.toggle("adding", ovAdd);
   ovDrawFrame(); ovBar();
-  if (ovFresh){
+  if (ovFresh && !noPages){
     // first look at a new test: a scan line runs down each page, the questions light up one by one, the numbers count up
     ovFresh = false; el.classList.remove("fresh"); void el.offsetWidth; el.classList.add("fresh");
     setTimeout(() => el.classList.remove("fresh"), 1200 + nBox * 110 + 800);
@@ -2086,7 +2107,7 @@ async function handleTestFile(file, all){
   try {
     lastDocx = /\.docx$/i.test(file.name) ? { buf: await file.arrayBuffer(), name: file.name } : null;
     $("#picWordRow").classList.add("hidden");
-    pdfDoc = null; qShots = {}; docZip = null; docImgs = []; qImgs = {}; pageCache = {}; pageMode = ""; pageViews = []; renderOverview();
+    pdfDoc = null; qShots = {}; docZip = null; docImgs = []; qImgs = {}; pageCache = {}; pageMode = ""; pageViews = []; pagesState = "off"; pagesRun++; renderOverview();
     $("#wiz").classList.add("hidden");
     ovFresh = true; ovAdd = false; ovOpen = null; ovNote = ""; docBlocks = null; ED = null; $("#testEd").classList.add("hidden");
     const text = await fileToText(file, all);
@@ -2099,8 +2120,14 @@ async function handleTestFile(file, all){
     if (res.items.length) askKeepStudents();
     applyParsed(res, file.name);
     if (docZip && docImgs.length && res.items.length) buildDocxImages().then(() => { if (!$("#builder").classList.contains("hidden")) renderEditor(); }).catch(e => console.warn("docx images", e));
-    if (lastDocx && res.items.length) buildDocxPages(lastDocx.buf).then(() => { renderOverview(); if (pageViews.length) $("#builder").classList.add("hidden"); }).catch(e => console.warn("docx pages", e));
-    if (pageMode && res.items.length) buildShots().then(() => { renderOverview(); $("#picWordRow").classList.toggle("hidden", !Object.keys(qCrops).length); if (!$("#builder").classList.contains("hidden")) renderEditor(); }).catch(e => console.warn("shots", e));
+    // the top of the overview (with "עריכת המבחן") shows at once; the pictures of the pages join it when they are ready, or a note says they could not be drawn
+    const run = ++pagesRun, pagesDone = ok => { if (run !== pagesRun) return; pagesState = ok && pageViews.length ? "" : "failed"; renderOverview(); };
+    if ((lastDocx || pageMode) && res.items.length){
+      pagesState = "loading"; renderOverview();
+      setTimeout(() => { if (run === pagesRun && pagesState === "loading"){ pagesState = "slow"; renderOverview(); } }, 15000);
+    }
+    if (lastDocx && res.items.length) buildDocxPages(lastDocx.buf).then(() => { pagesDone(true); if (run === pagesRun && pageViews.length) $("#builder").classList.add("hidden"); }).catch(e => { console.warn("docx pages", e); pagesDone(false); });
+    if (pageMode && res.items.length) buildShots().then(() => { pagesDone(true); $("#picWordRow").classList.toggle("hidden", !Object.keys(qCrops).length); if (!$("#builder").classList.contains("hidden")) renderEditor(); }).catch(e => { console.warn("shots", e); pagesDone(false); });
     const unsure = Math.abs(sumMax() - 100) > 0.01 || state.items.some(i => i.max == null) || editorFromItems().some(q => q.missing);
     if ((unsure || res.noPoints) && res.items.length && !pageMode) openEditor("fix"); else $("#builder").classList.add("hidden");
     // Word file whose score table is missing or out of date → offer the same file with an updated table
@@ -3626,7 +3653,7 @@ $("#myWordBtn").onclick = () => {
 };
 $("#resetBtn").onclick = () => {
   if (!confirm("למחוק את כל המיפוי והתלמידים ולהתחיל מחדש?")) return;
-  state = freshState(); qShots = {}; pdfDoc = null; qImgs = {}; docZip = null; pageViews = []; pageMode = ""; $("#testText").value = ""; $("#stuText").value = "";
+  state = freshState(); qShots = {}; pdfDoc = null; qImgs = {}; docZip = null; pageViews = []; pageMode = ""; pagesState = "off"; pagesRun++; $("#testText").value = ""; $("#stuText").value = "";
   ["#testMsg", "#expMsg"].forEach(id => setMsg(id, "", ""));
   setMsg("#stuMsg", "info", DEFAULT_ROWS_NOTE);
   render(); save();
@@ -3907,7 +3934,7 @@ function edSync(){
   state.items = items.concat(bonus.filter(x => !items.includes(x)));
   const ids = new Set(state.items.map(i => i.id));
   state.students.forEach(s => Object.keys(s.scores).forEach(k => { if (!ids.has(k)) delete s.scores[k]; }));
-  pageViews = []; qShots = {};            // the page picture no longer matches after a structural edit
+  pageViews = []; qShots = {}; pagesRun++; if (pagesState !== "off") pagesState = "";   // the page picture no longer matches after a structural edit
   render(); save();
 }
 /* a test laid out as a table carries the question's own number ("3.") and points box ("4 נק'") inside the question: they follow the bar above */
